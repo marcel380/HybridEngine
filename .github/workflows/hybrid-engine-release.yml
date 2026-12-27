@@ -1,0 +1,183 @@
+name: Hybrid Engine Windows Release
+
+# Builds, verifies, and packages Hybrid Engine for Windows x64.
+# Safety:
+# - Manual workflow_dispatch defaults to dry-run (publish_release: false).
+# - Even when publishing is enabled or triggered by a SemVer tag, releases are
+#   created as DRAFT so a maintainer must explicitly review and publish them.
+# - Uses only GitHub's built-in GITHUB_TOKEN; no personal tokens or secrets required.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Semantic version (e.g. 0.1.0, 0.2.0-preview.1, 0.2.0-dev.1)"
+        required: true
+        default: "0.1.0-dev.1"
+        type: string
+      channel:
+        description: "Release channel"
+        required: true
+        default: "Dev"
+        type: choice
+        options:
+          - Stable
+          - Preview
+          - Dev
+      publish_release:
+        description: "Create a DRAFT GitHub Release (keep false for dry-run test)"
+        required: true
+        default: false
+        type: boolean
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+-*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hybrid-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-package-windows:
+    name: Build & Package Windows x64
+    runs-on: windows-latest
+
+    steps:
+      - name: 1. Checkout Hybrid Engine source
+        uses: actions/checkout@v4
+
+      - name: 2. Resolve semantic version and release channel
+        id: meta
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "push" -and "${{ github.ref_type }}" -eq "tag") {
+            $raw = "${{ github.ref_name }}"
+            $channelOverride = ""
+            $shouldCreateDraft = "true"
+          } else {
+            $raw = "${{ inputs.version }}"
+            $channelOverride = "${{ inputs.channel }}"
+            $shouldCreateDraft = if ("${{ inputs.publish_release }}" -eq "true") { "true" } else { "false" }
+          }
+
+          if ($raw -notmatch '^v?(\d+\.\d+\.\d+)(?:-([0-9A-Za-z.-]+))?$') {
+            throw "Invalid semantic version: $raw"
+          }
+          $core = $Matches[1]
+          $pre = $Matches[2]
+          $version = if ($pre) { "$core-$pre" } else { $core }
+          $tag = "v$version"
+
+          if ($channelOverride) {
+            $channel = $channelOverride
+          } elseif (-not $pre) {
+            $channel = "Stable"
+          } elseif ($pre -match '(?i)(dev|alpha|nightly)') {
+            $channel = "Dev"
+          } else {
+            $channel = "Preview"
+          }
+
+          $isPrerelease = if ($channel -eq "Stable") { "false" } else { "true" }
+
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "channel=$channel" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "prerelease=$isPrerelease" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "create_draft=$shouldCreateDraft" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host "Resolved: version=$version tag=$tag channel=$channel prerelease=$isPrerelease create_draft=$shouldCreateDraft"
+
+      - name: 3. Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 4. Install SCons and zstandard
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install scons zstandard
+          scons --version
+
+      - name: 5. Configure MSVC x64 Windows Build Environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: 6. Download official Godot Windows build dependencies
+        shell: pwsh
+        run: |
+          python misc/scripts/install_accesskit.py
+          python misc/scripts/install_d3d12_sdk_windows.py
+
+      - name: 7. Compile Hybrid Engine (Windows x64 Editor)
+        shell: pwsh
+        run: |
+          $jobs = [Math]::Max(2, [Environment]::ProcessorCount)
+          scons platform=windows target=editor arch=x86_64 -j$jobs
+
+      - name: 8. Verify compiled editor binary
+        shell: pwsh
+        run: |
+          $exe = "bin/godot.windows.editor.x86_64.exe"
+          $console = "bin/godot.windows.editor.x86_64.console.exe"
+          if (-not (Test-Path $exe)) { throw "Missing compiled executable: $exe" }
+          & $console --headless --version
+          if ($LASTEXITCODE -ne 0) { throw "Binary verification failed with exit code $LASTEXITCODE" }
+
+      - name: 9. Package release artifacts and generate SHA-256
+        shell: pwsh
+        run: |
+          python misc/hybrid/package_release.py `
+            --bin-dir bin `
+            --out-dir release_dist `
+            --version "${{ steps.meta.outputs.version }}" `
+            --channel "${{ steps.meta.outputs.channel }}" `
+            --license-file LICENSE.txt
+
+      - name: 10. Verify SHA256SUMS.txt matches packaged ZIP
+        shell: pwsh
+        run: |
+          $zip = "release_dist/HybridEngine-${{ steps.meta.outputs.version }}-windows-x86_64.zip"
+          $expected = ((Get-Content release_dist/SHA256SUMS.txt | Select-Object -First 1) -split '\s+')[0].ToLower()
+          $actual = (Get-FileHash -Algorithm SHA256 -Path $zip).Hash.ToLower()
+          if ($expected -ne $actual) {
+            throw "SHA-256 verification failed: expected $expected, got $actual"
+          }
+          Write-Host "SHA-256 verified: $actual"
+
+      - name: 11. Upload build artifacts (always runs, including dry-run)
+        uses: actions/upload-artifact@v4
+        with:
+          name: HybridEngine-${{ steps.meta.outputs.version }}-windows-x86_64
+          path: |
+            release_dist/HybridEngine-${{ steps.meta.outputs.version }}-windows-x86_64.zip
+            release_dist/SHA256SUMS.txt
+            release_dist/hybrid_release.json
+            release_dist/RELEASE_NOTES.md
+          retention-days: 14
+
+      - name: 12. Create DRAFT GitHub Release (requires explicit authorization to publish)
+        if: steps.meta.outputs.create_draft == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $title = "Hybrid Engine ${{ steps.meta.outputs.version }} (${{ steps.meta.outputs.channel }})"
+          $extra = @()
+          if ("${{ steps.meta.outputs.prerelease }}" -eq "true") {
+            $extra += "--prerelease"
+          }
+          gh release create $tag `
+            "release_dist/HybridEngine-${{ steps.meta.outputs.version }}-windows-x86_64.zip" `
+            "release_dist/SHA256SUMS.txt" `
+            "release_dist/hybrid_release.json" `
+            --title $title `
+            --notes-file "release_dist/RELEASE_NOTES.md" `
+            --draft `
+            @extra
