@@ -856,7 +856,7 @@ String DisplayServerWindows::_get_app_id() const {
 	static String appname;
 	if (appname.is_empty()) {
 		if (Engine::get_singleton()->is_editor_hint()) {
-			appname = "Godot.GodotEditor." + String(GODOT_VERSION_FULL_CONFIG);
+			appname = "HybridEngine.Editor." + String(GODOT_VERSION_FULL_CONFIG);
 		} else {
 			String name = GLOBAL_GET("application/config/name");
 			String version = GLOBAL_GET("application/config/version");
@@ -880,7 +880,7 @@ String DisplayServerWindows::_get_app_name() const {
 	static String appname;
 	if (appname.is_empty()) {
 		if (Engine::get_singleton()->is_editor_hint()) {
-			appname = "Godot";
+			appname = "Hybrid Engine";
 		} else {
 			appname = GLOBAL_GET("application/config/name");
 		}
@@ -8174,7 +8174,7 @@ DisplayServerWindows::DisplayServerWindows(const String &p_rendering_driver, Dis
 
 	String appname;
 	if (Engine::get_singleton()->is_editor_hint()) {
-		appname = "Godot.GodotEditor." + String(GODOT_VERSION_FULL_CONFIG);
+		appname = "HybridEngine.Editor." + String(GODOT_VERSION_FULL_CONFIG);
 	} else {
 		String name = GLOBAL_GET("application/config/name");
 		String version = GLOBAL_GET("application/config/version");

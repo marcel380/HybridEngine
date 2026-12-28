@@ -19,10 +19,11 @@ from pathlib import Path
 
 SEMVER_RE = re.compile(r"^v?(\d+\.\d+\.\d+)(?:-([0-9A-Za-z.-]+))?$")
 REQUIRED_EXECUTABLES = ["godot.windows.editor.x86_64.exe"]
+PACKAGED_EXECUTABLE = "HybridEngine.exe"
 OPTIONAL_FILES = [
-    "godot.windows.editor.x86_64.console.exe",
-    "D3D12Core.dll",
-    "d3d12SDKLayers.dll",
+    ("godot.windows.editor.x86_64.console.exe", "HybridEngine.console.exe"),
+    ("D3D12Core.dll", "D3D12Core.dll"),
+    ("d3d12SDKLayers.dll", "d3d12SDKLayers.dll"),
 ]
 
 
@@ -114,14 +115,14 @@ def package_release(
 
     files_included = []
     with zipfile.ZipFile(tmp_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
-        zf.write(exe_path, arcname=exe_path.name)
-        files_included.append(exe_path.name)
+        zf.write(exe_path, arcname=PACKAGED_EXECUTABLE)
+        files_included.append(PACKAGED_EXECUTABLE)
 
-        for opt in OPTIONAL_FILES:
-            p = bin_dir / opt
+        for src_name, dst_name in OPTIONAL_FILES:
+            p = bin_dir / src_name
             if p.is_file():
-                zf.write(p, arcname=p.name)
-                files_included.append(p.name)
+                zf.write(p, arcname=dst_name)
+                files_included.append(dst_name)
 
         if license_file and license_file.is_file():
             zf.write(license_file, arcname="LICENSE.txt")
@@ -130,7 +131,7 @@ def package_release(
         zf.writestr("VERSION.txt", version_txt)
         files_included.append("VERSION.txt")
 
-    verify_zip_safe(tmp_zip, REQUIRED_EXECUTABLES[0])
+    verify_zip_safe(tmp_zip, PACKAGED_EXECUTABLE)
     if zip_path.exists():
         zip_path.unlink()
     tmp_zip.rename(zip_path)
@@ -156,7 +157,7 @@ def package_release(
         "asset_name": zip_name,
         "size_bytes": size_bytes,
         "sha256": digest,
-        "executable": REQUIRED_EXECUTABLES[0],
+        "executable": PACKAGED_EXECUTABLE,
         "included_files": files_included,
         "requirements": "Windows 10/11 x64 • Vulkan 1.2 / Direct3D 12 / OpenGL 3.3 • ~400 MB free disk space",
     }
