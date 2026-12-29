@@ -1325,6 +1325,42 @@
 		<member name="gui/timers/tooltip_delay_sec.editor_hint" type="float" setter="" getter="" default="0.5">
 			Delay for tooltips in the editor.
 		</member>
+		<member name="hybrid_engine/graphics/advanced_reflections" type="bool" setter="" getter="" default="false">
+			Active les réflexions avancées (SSR avec demi-résolution adaptée au preset, occlusion spéculaire et résolution d'atlas des [ReflectionProbe]).
+		</member>
+		<member name="hybrid_engine/graphics/cinematic_post_fx" type="bool" setter="" getter="" default="false">
+			Active le post-traitement cinématique : SMAA 1x, debanding, filtrage anisotrope 8x/16x, ainsi que tonemapping ACES/AgX et Glow équilibré lorsque l'application sur [Environment] est utilisée.
+		</member>
+		<member name="hybrid_engine/graphics/detailed_shadows" type="bool" setter="" getter="" default="false">
+			Active les ombres détaillées (résolution d'atlas directionnel et positionnel, filtrage doux, culling resserré des shadow casters et contact shadows selon [member hybrid_engine/graphics/shadow_quality]).
+		</member>
+		<member name="hybrid_engine/graphics/enabled" type="bool" setter="" getter="" default="false">
+			Interrupteur maître de l'aparté Hybrid Engine. Lorsque [code]false[/code] (défaut), Hybrid Engine laisse 100 % la main aux réglages Godot standards sans aucun effet de bord. Passer de [code]true[/code] à [code]false[/code] restaure automatiquement les valeurs d'origine.
+		</member>
+		<member name="hybrid_engine/graphics/occlusion_and_lod_boost" type="bool" setter="" getter="" default="false">
+			Active l'occlusion culling GPU/Embree et ajuste le seuil [member rendering/mesh_lod/lod_change/threshold_pixels] selon le preset actif.
+		</member>
+		<member name="hybrid_engine/graphics/override_world_environment" type="bool" setter="" getter="" default="false">
+			Lorsque [code]true[/code], [HybridGraphics] applique automatiquement ses réglages de GI, SSR, brouillard volumétrique et post-traitement au [WorldEnvironment] actif de la scène. Désactivé par défaut afin de préserver la direction artistique des scènes existantes.
+		</member>
+		<member name="hybrid_engine/graphics/preset" type="int" setter="" getter="" default="0">
+			Sélectionne un profil graphique global Hybrid Engine (Personnalisé, Performance RX 580, Équilibré 1080p60 ou Ultra / Pseudo-RT). Revenir sur Personnalisé préserve vos réglages individuels.
+		</member>
+		<member name="hybrid_engine/graphics/ray_tracing_gi" type="int" setter="" getter="" default="0">
+			Pilote l'illumination globale temps réel logicielle Forward+ (SDFGI + SSIL + VoxelGI). Le mode Auto vérifie [method HybridGraphics.has_hardware_raytracing] et bascule silencieusement en GI temps réel logicielle sur les GPU sans cœurs RT matériels (ex. RX 580).
+		</member>
+		<member name="hybrid_engine/graphics/shadow_quality" type="int" setter="" getter="" default="1">
+			Palier de qualité utilisé lorsque [member hybrid_engine/graphics/detailed_shadows] est activé : Standard (2K), Détaillé (4K) ou Cinématique (8K).
+		</member>
+		<member name="hybrid_engine/graphics/volumetric_atmosphere" type="bool" setter="" getter="" default="false">
+			Configure la résolution des froxels et le filtrage temporel du brouillard volumétrique, avec activation optionnelle sur le [WorldEnvironment] actif.
+		</member>
+		<member name="hybrid_engine/physics/enhanced_3d_physics" type="bool" setter="" getter="" default="false">
+			Active le profil physique 3D renforcé (jusqu'à 8 sous-pas physiques par frame et interpolation 3D optionnelle, optimisé pour Jolt Physics).
+		</member>
+		<member name="hybrid_engine/physics/physics_interpolation_3d" type="bool" setter="" getter="" default="false">
+			Active l'interpolation physique 3D lorsque [member hybrid_engine/physics/enhanced_3d_physics] est activé.
+		</member>
 		<member name="input/ui_accept" type="Dictionary" setter="" getter="">
 			Default [InputEventAction] to confirm a focused button, menu or list item, or validate input.
 			[b]Note:[/b] Default [code]ui_*[/code] actions cannot be removed as they are necessary for the internal logic of several [Control]s. The events assigned to the action can however be modified.

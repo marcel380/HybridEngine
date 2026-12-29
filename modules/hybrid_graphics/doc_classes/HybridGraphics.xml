@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridGraphics" inherits="Object" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Native Hybrid Engine singleton exposing high-level 3D rendering, software GI, and physics presets from [code]Project Settings -> Hybrid Engine[/code].
+	</brief_description>
+	<description>
+		[HybridGraphics] provides high-level controls for 3D lighting, software real-time global illumination (SDFGI + SSIL + VoxelGI), detailed shadows, advanced reflections (SSR + reflection atlas), volumetric atmosphere, cinematic post-processing, occlusion/LOD tuning, and enhanced Jolt 3D physics.
+		By default, [code]hybrid_engine/graphics/enabled[/code] is [code]false[/code], preserving 100% compatibility with standard Godot 4.8 projects. When enabled, original settings are snapshotted and cleanly restored if disabled.
+		Hardware ray tracing support is queried directly from [RenderingDevice] via [method has_hardware_raytracing]; GPUs without hardware ray tracing automatically fall back to Forward+ software/compute GI (SDFGI + SSIL).
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="apply_from_project_settings">
+			<return type="void" />
+			<description>
+				Reads the current [code]hybrid_engine/graphics/*[/code] and [code]hybrid_engine/physics/*[/code] keys from [ProjectSettings] and applies them to [RenderingServer], the root [Viewport], and optionally the active [Environment].
+			</description>
+		</method>
+		<method name="apply_preset">
+			<return type="void" />
+			<param index="0" name="preset_id" type="int" />
+			<description>
+				Enables [HybridGraphics] and applies one of the built-in [enum Preset] profiles ([constant PRESET_PERFORMANCE], [constant PRESET_BALANCED], [constant PRESET_ULTRA], or [constant PRESET_CUSTOM]).
+			</description>
+		</method>
+		<method name="apply_to_environment">
+			<return type="void" />
+			<param index="0" name="env" type="Environment" />
+			<description>
+				Applies the current [HybridGraphics] GI, reflection, volumetric fog, and cinematic post-processing settings to [param env]. Snapshots the original [Environment] values so [method restore_environment] or disabling [HybridGraphics] can cleanly restore them.
+			</description>
+		</method>
+		<method name="get_active_capabilities" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				Returns a dictionary reporting real hardware and runtime telemetry: GPU adapter name and vendor, rendering driver and method, API version, hardware ray tracing support flags, active GI mode, tracked [RenderingDevice] memory usage in bytes, and active 3D physics engine.
+			</description>
+		</method>
+		<method name="has_hardware_raytracing" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Returns [code]true[/code] only if the active [RenderingDevice] genuinely supports hardware ray tracing pipelines or ray queries. Returns [code]false[/code] on GPUs without hardware RT cores (such as AMD Polaris / RX 580) and in headless mode.
+			</description>
+		</method>
+		<method name="is_enabled" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Returns [code]true[/code] if [code]hybrid_engine/graphics/enabled[/code] is active.
+			</description>
+		</method>
+		<method name="restore_environment">
+			<return type="void" />
+			<param index="0" name="env" type="Environment" />
+			<description>
+				Restores all properties of [param env] previously snapshotted by [method apply_to_environment].
+			</description>
+		</method>
+		<method name="restore_original_settings">
+			<return type="void" />
+			<description>
+				Restores all [ProjectSettings], [RenderingServer], [Viewport], [Engine], [SceneTree], and [Environment] properties modified by [HybridGraphics] back to their original snapshotted values.
+			</description>
+		</method>
+		<method name="set_advanced_reflections">
+			<return type="void" />
+			<param index="0" name="enabled" type="bool" />
+			<description>
+				Toggles advanced reflections (SSR half-size configuration, specular occlusion, and reflection atlas resolution).
+			</description>
+		</method>
+		<method name="set_cinematic_post_fx">
+			<return type="void" />
+			<param index="0" name="enabled" type="bool" />
+			<description>
+				Toggles cinematic post-processing (SMAA 1x, debanding, 8x/16x anisotropic filtering, and optional ACES/AgX tonemapping + subtle glow when applied to an [Environment]).
+			</description>
+		</method>
+		<method name="set_detailed_shadows">
+			<return type="void" />
+			<param index="0" name="enabled" type="bool" />
+			<description>
+				Toggles detailed shadows (directional and positional shadow atlas resolution, soft shadow filter quality, tighter caster culling, and contact shadows).
+			</description>
+		</method>
+		<method name="set_enabled">
+			<return type="void" />
+			<param index="0" name="enabled" type="bool" />
+			<description>
+				Enables or disables the [HybridGraphics] master switch. Setting [param enabled] to [code]false[/code] restores all original settings.
+			</description>
+		</method>
+		<method name="set_enhanced_3d_physics">
+			<return type="void" />
+			<param index="0" name="enabled" type="bool" />
+			<description>
+				Toggles enhanced 3D physics configuration ([code]max_physics_steps_per_frame = 8[/code] and optional 3D physics interpolation).
+			</description>
+		</method>
+		<method name="set_occlusion_and_lod_boost">
+			<return type="void" />
+			<param index="0" name="enabled" type="bool" />
+			<description>
+				Toggles occlusion culling and preset-tuned mesh LOD threshold pixels.
+			</description>
+		</method>
+		<method name="set_ray_tracing_gi_mode">
+			<return type="void" />
+			<param index="0" name="mode" type="int" />
+			<description>
+				Sets the active [enum RayTracingGIMode] (software SDFGI + SSIL + VoxelGI compute pipeline, with automatic software fallback in [constant GI_AUTO] mode when hardware ray tracing is unavailable).
+			</description>
+		</method>
+		<method name="set_volumetric_atmosphere">
+			<return type="void" />
+			<param index="0" name="enabled" type="bool" />
+			<description>
+				Toggles volumetric fog froxel resolution and temporal filtering configuration.
+			</description>
+		</method>
+	</methods>
+	<signals>
+		<signal name="settings_applied">
+			<param index="0" name="summary" type="Dictionary" />
+			<description>
+				Emitted whenever [HybridGraphics] applies or restores graphics and physics settings.
+			</description>
+		</signal>
+	</signals>
+	<constants>
+		<constant name="PRESET_CUSTOM" value="0" enum="Preset">
+			Custom mode: preserves user-configured toggles without overwriting them.
+		</constant>
+		<constant name="PRESET_PERFORMANCE" value="1" enum="Preset">
+			Performance preset tuned for RX 580 and dense open worlds.
+		</constant>
+		<constant name="PRESET_BALANCED" value="2" enum="Preset">
+			Recommended 1080p60 balanced preset with software GI (SDFGI + SSIL), 4K shadows, and SSR.
+		</constant>
+		<constant name="PRESET_ULTRA" value="3" enum="Preset">
+			High-fidelity pseudo-RT preset with full-resolution GI, 8K shadows, full-res SSR, and 128x128 volumetric froxels.
+		</constant>
+		<constant name="GI_DISABLED" value="0" enum="RayTracingGIMode">
+			Disables Hybrid GI overrides and restores original project GI settings.
+		</constant>
+		<constant name="GI_IBL_PROBES" value="1" enum="RayTracingGIMode">
+			Lightweight probe and IBL-oriented GI configuration.
+		</constant>
+		<constant name="GI_SOFTWARE_RT" value="2" enum="RayTracingGIMode">
+			Real-time software cone/ray GI using Forward+ SDFGI and half-resolution SSIL.
+		</constant>
+		<constant name="GI_SOFTWARE_RT_HIGH" value="3" enum="RayTracingGIMode">
+			High-precision software GI with high-bounce SDFGI, full-resolution SSIL, and full-resolution GI buffers.
+		</constant>
+		<constant name="GI_AUTO" value="4" enum="RayTracingGIMode">
+			Selects hardware ray tracing readiness when supported by the GPU, and silently falls back to real-time software GI otherwise.
+		</constant>
+		<constant name="SHADOW_STANDARD_2K" value="0" enum="ShadowQuality">
+			2048px shadow maps with Soft Low filtering.
+		</constant>
+		<constant name="SHADOW_DETAILED_4K" value="1" enum="ShadowQuality">
+			4096px shadow maps with Soft Medium filtering and contact shadows.
+		</constant>
+		<constant name="SHADOW_CINEMATIC_8K" value="2" enum="ShadowQuality">
+			8192px shadow maps with Soft High filtering and extended contact shadows.
+		</constant>
+	</constants>
+</class>
