@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridDebugConsole" inherits="CanvasLayer" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Developer debug console for live teleport, time, god mode and item commands.
+	</brief_description>
+	<description>
+		Parses and executes runtime developer commands against live scene nodes and logs command history.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

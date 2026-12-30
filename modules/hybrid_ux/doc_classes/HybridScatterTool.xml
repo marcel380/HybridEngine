@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridScatterTool" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Foliage/rock/prop scatter brush over HybridTerrain3D with normal alignment and water/road exclusion.
+	</brief_description>
+	<description>
+		Generates randomized surface-aligned Transform3D strokes excluding submerged water zones and road corridors.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

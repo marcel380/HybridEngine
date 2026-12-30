@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridPlatformServices" inherits="Object" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Unified Achievements, Cloud Saves and Rich Presence service with offline backend.
+	</brief_description>
+	<description>
+		Provides a single cross-store API with a built-in local offline backend ready for Steam/Epic hooks.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

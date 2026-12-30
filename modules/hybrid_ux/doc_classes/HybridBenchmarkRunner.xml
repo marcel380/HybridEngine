@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridBenchmarkRunner" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Automated CLI benchmark runner (--hybrid-bench) with JSON reports and baseline diff.
+	</brief_description>
+	<description>
+		Computes Avg FPS, 1% Low FPS, GPU/CPU ms, VRAM and draw calls, and detects performance regressions against a saved baseline.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

@@ -1,0 +1,176 @@
+/**************************************************************************/
+/*  register_types.cpp                                                    */
+/**************************************************************************/
+/*                         This file is part of:                          */
+/*                             HYBRID ENGINE                              */
+/**************************************************************************/
+
+#include "register_types.h"
+
+#include "hybrid_stability_bench.h"
+#include "hybrid_wizard_doctor.h"
+#include "hybrid_world_tools.h"
+
+#include "core/config/engine.h"
+#include "core/config/project_settings.h"
+#include "core/object/callable_mp.h"
+#include "core/object/class_db.h"
+
+#ifdef TOOLS_ENABLED
+#include "editor/plugins/editor_plugin.h"
+#include "scene/gui/box_container.h"
+#include "scene/gui/dialogs.h"
+#include "scene/gui/item_list.h"
+#include "scene/gui/line_edit.h"
+#include "scene/scene_string_names.h"
+
+// #96: Universal Ctrl+K Command Palette & Tools->Hybrid Engine discrete editor plugin (preserves 100% default Godot look).
+class HybridUXEditorPlugin : public EditorPlugin {
+	GDCLASS(HybridUXEditorPlugin, EditorPlugin);
+
+private:
+	AcceptDialog *palette_dialog = nullptr;
+	LineEdit *search_box = nullptr;
+	ItemList *results_list = nullptr;
+	Vector<String> all_commands;
+
+	void _populate_list(const String &p_filter) {
+		if (!results_list) {
+			return;
+		}
+		results_list->clear();
+		String f = p_filter.strip_edges().to_lower();
+		for (int i = 0; i < all_commands.size(); i++) {
+			if (f.is_empty() || all_commands[i].to_lower().contains(f)) {
+				results_list->add_item(all_commands[i]);
+			}
+		}
+		if (results_list->get_item_count() > 0) {
+			results_list->select(0);
+		}
+	}
+
+	void _open_palette() {
+		if (!palette_dialog) {
+			palette_dialog = memnew(AcceptDialog);
+			palette_dialog->set_title("Hybrid Engine 3.0 — Command Palette (Ctrl+K)");
+			palette_dialog->set_min_size(Size2i(520, 340));
+
+			VBoxContainer *vb = memnew(VBoxContainer);
+			palette_dialog->add_child(vb);
+
+			search_box = memnew(LineEdit);
+			search_box->set_placeholder("Search: add water, anime style, Hybrid Doctor, player prefab, menus...");
+			search_box->connect(SceneStringName(text_changed), callable_mp(this, &HybridUXEditorPlugin::_populate_list));
+			vb->add_child(search_box);
+
+			results_list = memnew(ItemList);
+			results_list->set_v_size_flags(Control::SIZE_EXPAND_FILL);
+			vb->add_child(results_list);
+
+			add_child(palette_dialog);
+		}
+		if (search_box) {
+			search_box->set_text("");
+		}
+		_populate_list("");
+		palette_dialog->popup_centered();
+		if (search_box) {
+			search_box->grab_focus();
+		}
+	}
+
+	void _run_doctor_popup() {
+		Dictionary rep = HybridDoctor::audit_project();
+		AcceptDialog *dlg = memnew(AcceptDialog);
+		dlg->set_title("Hybrid Doctor — Project Health Audit");
+		dlg->set_text(vformat("Healthy: %s\nCritical Issues: %d\nWarnings: %d",
+				bool(rep.get("healthy", true)) ? "YES" : "NO",
+				int(rep.get("issue_count", 0)),
+				int(rep.get("warning_count", 0))));
+		add_child(dlg);
+		dlg->popup_centered();
+	}
+
+public:
+	virtual String get_plugin_name() const override { return "HybridUXTools"; }
+
+	HybridUXEditorPlugin() {
+		all_commands.push_back("Hybrid Quick Setup Wizard (Realistic / Anime Toon / Handheld 800p)");
+		all_commands.push_back("Run Hybrid Doctor (Project Audit & Auto-Fix)");
+		all_commands.push_back("Starter Kit: Add HybridWater3D Lake");
+		all_commands.push_back("Starter Kit: Add Third-Person Player + CameraRig3D");
+		all_commands.push_back("Starter Kit: Add Day/Night Sky & Weather");
+		all_commands.push_back("Starter Kit: Generate Main / Pause / Options Menu UI");
+		all_commands.push_back("Sample Scene: Water / Terrain / Toon / Combat / Dialogue / Audio");
+		all_commands.push_back("Hot-Reload Tracked HybridDataTables");
+
+		add_tool_menu_item("Hybrid Engine: Command Palette (Ctrl+K)...", callable_mp(this, &HybridUXEditorPlugin::_open_palette));
+		add_tool_menu_item("Hybrid Engine: Run Hybrid Doctor...", callable_mp(this, &HybridUXEditorPlugin::_run_doctor_popup));
+	}
+};
+#endif // TOOLS_ENABLED
+
+static HybridCrashGuard *hybrid_crash_guard_singleton = nullptr;
+static HybridHotReloader *hybrid_hot_reloader_singleton = nullptr;
+static HybridPlatformServices *hybrid_platform_singleton = nullptr;
+
+static void _register_ux_project_settings() {
+	GLOBAL_DEF("hybrid_engine/ux/guided_inspector_mode", true);
+	GLOBAL_DEF("hybrid_engine/ux/handheld_800p_profile", false);
+}
+
+void initialize_hybrid_ux_module(ModuleInitializationLevel p_level) {
+	if (p_level == MODULE_INITIALIZATION_LEVEL_SCENE) {
+		GDREGISTER_CLASS(HybridCrashGuard);
+		GDREGISTER_CLASS(HybridBenchmarkRunner);
+		GDREGISTER_CLASS(HybridQuickSetupWizard);
+		GDREGISTER_CLASS(HybridStarterKit);
+		GDREGISTER_CLASS(HybridDoctor);
+		GDREGISTER_CLASS(HybridHotReloader);
+		GDREGISTER_CLASS(HybridDebugConsole);
+		GDREGISTER_CLASS(HybridPlatformServices);
+#ifndef _3D_DISABLED
+		GDREGISTER_CLASS(HybridScatterTool);
+		GDREGISTER_CLASS(HybridFreeCam);
+		GDREGISTER_CLASS(HybridFlowTrigger3D);
+#endif
+
+		_register_ux_project_settings();
+
+		hybrid_crash_guard_singleton = memnew(HybridCrashGuard);
+		Engine::get_singleton()->add_singleton(Engine::Singleton("HybridCrashGuard", hybrid_crash_guard_singleton));
+
+		hybrid_hot_reloader_singleton = memnew(HybridHotReloader);
+		Engine::get_singleton()->add_singleton(Engine::Singleton("HybridHotReloader", hybrid_hot_reloader_singleton));
+
+		hybrid_platform_singleton = memnew(HybridPlatformServices);
+		Engine::get_singleton()->add_singleton(Engine::Singleton("HybridPlatformServices", hybrid_platform_singleton));
+	}
+#ifdef TOOLS_ENABLED
+	if (p_level == MODULE_INITIALIZATION_LEVEL_EDITOR) {
+		EditorPlugins::add_by_type<HybridUXEditorPlugin>();
+	}
+#endif
+}
+
+void uninitialize_hybrid_ux_module(ModuleInitializationLevel p_level) {
+	if (p_level != MODULE_INITIALIZATION_LEVEL_SCENE) {
+		return;
+	}
+	if (hybrid_platform_singleton) {
+		Engine::get_singleton()->remove_singleton("HybridPlatformServices");
+		memdelete(hybrid_platform_singleton);
+		hybrid_platform_singleton = nullptr;
+	}
+	if (hybrid_hot_reloader_singleton) {
+		Engine::get_singleton()->remove_singleton("HybridHotReloader");
+		memdelete(hybrid_hot_reloader_singleton);
+		hybrid_hot_reloader_singleton = nullptr;
+	}
+	if (hybrid_crash_guard_singleton) {
+		Engine::get_singleton()->remove_singleton("HybridCrashGuard");
+		memdelete(hybrid_crash_guard_singleton);
+		hybrid_crash_guard_singleton = nullptr;
+	}
+}

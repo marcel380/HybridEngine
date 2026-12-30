@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridFlowTrigger3D" inherits="Area3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Declarative no-code level trigger executing ordered action lists.
+	</brief_description>
+	<description>
+		Fires configurable action lists on enter, interact or defeat events with optional one-shot semantics.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

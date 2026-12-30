@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridHotReloader" inherits="Object" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Assisted hot-reloader singleton for HybridDataTable and runtime assets.
+	</brief_description>
+	<description>
+		Reloads tracked data tables and runtime configurations in place without restarting.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

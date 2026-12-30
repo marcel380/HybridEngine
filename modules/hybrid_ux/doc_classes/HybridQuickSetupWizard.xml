@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridQuickSetupWizard" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		4-step Quick Setup Wizard configuring style, world scale, hardware target and Handheld 800p profile.
+	</brief_description>
+	<description>
+		Generates and applies safe Hybrid Engine ProjectSettings profiles (Realistic, Anime Toon, Stylized, RX 580, Handheld 800p).
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

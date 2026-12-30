@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridDoctor" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Automated project health auditor, auto-fixer and Smart 3D Importer preset builder.
+	</brief_description>
+	<description>
+		Detects RX 580 MSAA 4x + SDFGI hazards, TAA ghosting, physics defaults and unoptimized meshes with 1-click auto-fix.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

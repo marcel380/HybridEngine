@@ -39,12 +39,14 @@ def parse_version_and_channel(raw_version: str, channel_override: str = "") -> t
 
     if channel_override:
         channel = channel_override.strip().capitalize()
-        if channel not in ("Stable", "Preview", "Dev"):
-            raise ValueError(f"Invalid channel '{channel_override}'. Use Stable, Preview, or Dev.")
+        if channel not in ("Stable", "Beta", "Preview", "Dev"):
+            raise ValueError(f"Invalid channel '{channel_override}'. Use Stable, Beta, Preview, or Dev.")
     else:
         lower_pre = prerelease.lower()
         if not lower_pre:
             channel = "Stable"
+        elif "beta" in lower_pre:
+            channel = "Beta"
         elif any(tok in lower_pre for tok in ("dev", "alpha", "nightly")):
             channel = "Dev"
         else:
@@ -143,10 +145,11 @@ def package_release(
     sums_path = out_dir / "SHA256SUMS.txt"
     sums_path.write_text(f"{digest}  {zip_name}\n", encoding="utf-8", newline="\n")
 
-    # 2. hybrid_release.json
+    # 2. hybrid_release.json (schema v2 supports optional delta_patches #102 & brand name Hybridengine X.Y.Z)
+    brand_name = f"Hybridengine {version}" + (f" ({channel})" if channel != "Stable" else "")
     manifest = {
-        "schema_version": 1,
-        "name": f"Hybrid Engine {version}" + (f" ({channel})" if channel != "Stable" else ""),
+        "schema_version": 2,
+        "name": brand_name,
         "version": version,
         "tag": tag,
         "channel": channel,
@@ -159,7 +162,8 @@ def package_release(
         "sha256": digest,
         "executable": PACKAGED_EXECUTABLE,
         "included_files": files_included,
-        "requirements": "Windows 10/11 x64 • Vulkan 1.2 / Direct3D 12 / OpenGL 3.3 • ~400 MB free disk space",
+        "delta_patches": [],
+        "requirements": "Windows 10/11 x64 • Vulkan 1.2 / Direct3D 12 / OpenGL 3.3 • ~450 MB free disk space",
     }
     manifest_path = out_dir / "hybrid_release.json"
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")

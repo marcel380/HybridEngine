@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridStarterKit" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		1-click Starter Kit prefabs, Main/Pause/Options UI generator and runnable sample scenes.
+	</brief_description>
+	<description>
+		Instantiates ready-to-use WaterLake, Player3P, DayNightCycle, DialogueNPC, TreasureChest, InteractiveDoor and BossZone prefabs plus linked UI menus.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

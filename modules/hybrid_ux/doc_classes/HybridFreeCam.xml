@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridFreeCam" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Runtime Photo Mode and development free-flying camera.
+	</brief_description>
+	<description>
+		Toggles scene pause, flies freely across the world and previews live time-of-day lighting.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>
