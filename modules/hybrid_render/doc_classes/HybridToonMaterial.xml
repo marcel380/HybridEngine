@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridToonMaterial" inherits="ShaderMaterial" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Native anime cel/stylized PBR material with depth-based rim lighting and Genshin-style SDF face shadows.
+	</brief_description>
+	<description>
+		Provides configurable cel-shading ramps, multi-light support, depth-based screen-space rim highlights, PBR blend slider, and directional SDF face shadow mapping via face_forward and face_right vectors.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

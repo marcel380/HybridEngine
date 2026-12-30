@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridMaterialLibrary" inherits="RefCounted" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		One-click advanced material factory for anisotropic hair, calibrated SSS skin, parallax iris eyes, and refractive crystal/holograms.
+	</brief_description>
+	<description>
+		Generates ready-to-use Vulkan 1.3 Forward+ ShaderMaterials for anime and realistic character rendering.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

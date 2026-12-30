@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridTexturePolicy" inherits="RefCounted" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Texture compression policy auditor and .import preset applier enforcing VRAM Compressed (BC7/ASTC) and mipmaps.
+	</brief_description>
+	<description>
+		Audits project directories for uncompressed or non-mipmapped textures and updates .import configurations automatically.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

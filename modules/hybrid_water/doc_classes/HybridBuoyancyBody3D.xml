@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridBuoyancyBody3D" inherits="RigidBody3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Multi-point Archimedes buoyancy RigidBody3D (4 to 8 hull probes) for stable boats and rafts on HybridWater3D v2 waves and currents.
+	</brief_description>
+	<description>
+		Samples live Gerstner wave height and river flow velocity across configurable local hull points to produce natural pitch, roll, and current drift.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridDecalPool3D" inherits="Node3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Reusable pooled Decal manager for footprints, sword slashes, cracks, and water stains with automatic fade-out.
+	</brief_description>
+	<description>
+		Pre-allocates a ring buffer of Decal nodes with built-in procedural preset textures and configurable lifetimes.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

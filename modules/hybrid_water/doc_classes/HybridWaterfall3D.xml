@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridWaterfall3D" inherits="Node3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Cascading 3D waterfall curtain with animated liquid streaks and localized plunge-base impact foam.
+	</brief_description>
+	<description>
+		Complements HybridWater3D v2 by keeping foam strictly localized to vertical waterfall drops and plunge impacts while calm lake surfaces remain 100% white-free.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

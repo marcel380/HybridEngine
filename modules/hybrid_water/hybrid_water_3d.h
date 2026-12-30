@@ -118,6 +118,11 @@ private:
 	float water_drag = 2.4f;
 	float water_angular_drag = 2.8f;
 
+	// HybridWater3D v2: Flowmaps & River Current Velocity (#23)
+	Vector2 flow_velocity = Vector2(0.0f, 0.0f);
+	float flow_strength = 1.0f;
+	Ref<Texture2D> flow_map;
+
 	// Runtime simulation state
 	double water_time = 0.0;
 	int ripple_cursor = 0;
@@ -258,6 +263,18 @@ public:
 
 	void set_water_angular_drag(float p_drag);
 	float get_water_angular_drag() const { return water_angular_drag; }
+
+	// HybridWater3D v2: Flowmaps & Current Velocity
+	void set_flow_velocity(const Vector2 &p_velocity);
+	Vector2 get_flow_velocity() const { return flow_velocity; }
+
+	void set_flow_strength(float p_strength);
+	float get_flow_strength() const { return flow_strength; }
+
+	void set_flow_map(const Ref<Texture2D> &p_tex);
+	Ref<Texture2D> get_flow_map() const { return flow_map; }
+
+	Vector3 get_flow_velocity_at(const Vector3 &p_world_pos) const;
 
 	// Public Runtime API
 	void apply_weather_preset(int p_preset);

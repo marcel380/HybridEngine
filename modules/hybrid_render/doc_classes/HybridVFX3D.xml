@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridVFX3D" inherits="Node3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Unified GPU VFX node combining depth-colliding GPU particles, smooth ribbon trails, screen-distortion shockwaves, and 7 built-in presets.
+	</brief_description>
+	<description>
+		Supports Fire, Ice, Lightning, Wind, Anime Slash, Dust, and Shockwave presets out of the box.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

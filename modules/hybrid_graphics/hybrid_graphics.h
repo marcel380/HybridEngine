@@ -40,6 +40,22 @@ public:
 		SHADOW_CINEMATIC_8K = 2,
 	};
 
+	enum UpscalingMode {
+		UPSCALING_OFF = 0,
+		UPSCALING_FSR2_QUALITY = 1,
+		UPSCALING_FSR2_BALANCED = 2,
+		UPSCALING_FSR2_PERFORMANCE = 3,
+		UPSCALING_FSR_ULTRA_PERFORMANCE = 4,
+	};
+
+	enum UpscalingBackend {
+		BACKEND_AUTO_FSR2 = 0,
+		BACKEND_FSR1 = 1,
+		BACKEND_FSR2 = 2,
+		BACKEND_XESS_INTERFACE = 3,
+		BACKEND_DLSS_INTERFACE = 4,
+	};
+
 private:
 	struct HybridSettingsState {
 		bool enabled = false;
@@ -47,9 +63,14 @@ private:
 		int ray_tracing_gi = GI_DISABLED;
 		bool detailed_shadows = false;
 		int shadow_quality = SHADOW_DETAILED_4K;
+		bool shadow_texel_snapping = true;
+		float foliage_shadow_max_distance = 45.0f;
 		bool advanced_reflections = false;
 		bool volumetric_atmosphere = false;
 		bool cinematic_post_fx = false;
+		int upscaling_mode = UPSCALING_OFF;
+		float upscaling_sharpness = 0.25f;
+		int upscaling_backend = BACKEND_AUTO_FSR2;
 		bool override_world_environment = false;
 		bool auto_realistic_sky = false;
 		bool occlusion_and_lod_boost = false;
@@ -62,9 +83,14 @@ private:
 					ray_tracing_gi == p_other.ray_tracing_gi &&
 					detailed_shadows == p_other.detailed_shadows &&
 					shadow_quality == p_other.shadow_quality &&
+					shadow_texel_snapping == p_other.shadow_texel_snapping &&
+					Math::is_equal_approx(foliage_shadow_max_distance, p_other.foliage_shadow_max_distance) &&
 					advanced_reflections == p_other.advanced_reflections &&
 					volumetric_atmosphere == p_other.volumetric_atmosphere &&
 					cinematic_post_fx == p_other.cinematic_post_fx &&
+					upscaling_mode == p_other.upscaling_mode &&
+					Math::is_equal_approx(upscaling_sharpness, p_other.upscaling_sharpness) &&
+					upscaling_backend == p_other.upscaling_backend &&
 					override_world_environment == p_other.override_world_environment &&
 					auto_realistic_sky == p_other.auto_realistic_sky &&
 					occlusion_and_lod_boost == p_other.occlusion_and_lod_boost &&
@@ -133,6 +159,9 @@ private:
 	bool orig_vp_occlusion_culling = false;
 	float orig_vp_mesh_lod_threshold = 1.0f;
 	int orig_vp_pos_shadow_atlas_size = 4096;
+	int orig_vp_scaling_3d_mode = 0;
+	float orig_vp_scaling_3d_scale = 1.0f;
+	float orig_vp_fsr_sharpness = 0.2f;
 
 	Ref<Environment> auto_fallback_env;
 	bool auto_fallback_attached = false;
@@ -148,6 +177,7 @@ private:
 	void _apply_reflection_settings(const HybridSettingsState &p_state);
 	void _apply_volumetric_settings(const HybridSettingsState &p_state);
 	void _apply_post_fx_settings(const HybridSettingsState &p_state, Viewport *p_root_vp);
+	void _apply_upscaling_settings(const HybridSettingsState &p_state, Viewport *p_root_vp);
 	void _apply_occlusion_lod_settings(const HybridSettingsState &p_state, Viewport *p_root_vp);
 	void _apply_physics_settings(const HybridSettingsState &p_state);
 	void _apply_to_active_world_environment();
@@ -189,7 +219,13 @@ public:
 	void restore_environment(const Ref<Environment> &p_env);
 
 	bool has_hardware_raytracing() const;
+	Dictionary get_raytracing_diagnostics() const;
 	Dictionary get_active_capabilities() const;
+
+	void set_upscaling_mode(int p_mode, float p_sharpness = 0.25f);
+	int get_upscaling_mode() const;
+	void configure_directional_light_shadows(Node *p_light, bool p_stabilize_cascades = true) const;
+	Dictionary auto_detect_optimal_preset(bool p_apply = false);
 
 	HybridGraphics();
 	~HybridGraphics();
@@ -198,3 +234,5 @@ public:
 VARIANT_ENUM_CAST(HybridGraphics::Preset);
 VARIANT_ENUM_CAST(HybridGraphics::RayTracingGIMode);
 VARIANT_ENUM_CAST(HybridGraphics::ShadowQuality);
+VARIANT_ENUM_CAST(HybridGraphics::UpscalingMode);
+VARIANT_ENUM_CAST(HybridGraphics::UpscalingBackend);

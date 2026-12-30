@@ -1334,6 +1334,21 @@
 		<member name="hybrid_engine/graphics/cinematic_post_fx" type="bool" setter="" getter="" default="false">
 			Active le post-traitement cinématique : SMAA 1x, debanding, filtrage anisotrope 8x/16x, ainsi que tonemapping ACES/AgX et Glow équilibré lorsque l'application sur [Environment] est utilisée.
 		</member>
+		<member name="hybrid_engine/graphics/foliage_shadow_max_distance" type="float" setter="" getter="" default="45.0">
+			Maximum shadow distance (in meters) recommended for dense foliage shadow cascades.
+		</member>
+		<member name="hybrid_engine/graphics/shadow_texel_snapping" type="bool" setter="" getter="" default="true">
+			Enables stabilized directional shadow cascade bias and penumbra tuning via [method HybridGraphics.configure_directional_light_shadows].
+		</member>
+		<member name="hybrid_engine/graphics/upscaling_backend" type="int" setter="" getter="" default="0">
+			Selects the upscaling backend routing (Auto FSR 2.2, FSR 1.0, FSR 2.2, or XeSS/DLSS interface ready).
+		</member>
+		<member name="hybrid_engine/graphics/upscaling_mode" type="int" setter="" getter="" default="0">
+			Controls native viewport upscaling mode (Off, FSR 2.2 Quality, Balanced, Performance, or Ultra Performance).
+		</member>
+		<member name="hybrid_engine/graphics/upscaling_sharpness" type="float" setter="" getter="" default="0.25">
+			RCAS sharpening strength applied when FSR upscaling is active.
+		</member>
 		<member name="hybrid_engine/graphics/detailed_shadows" type="bool" setter="" getter="" default="false">
 			Active les ombres détaillées (résolution d'atlas directionnel et positionnel, filtrage doux, culling resserré des shadow casters et contact shadows selon [member hybrid_engine/graphics/shadow_quality]).
 		</member>

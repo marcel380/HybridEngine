@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridMemoryBudget" inherits="Object" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Engine singleton monitoring real GPU VRAM and Windows physical free RAM with configurable warning thresholds.
+	</brief_description>
+	<description>
+		Polls RenderingServer video memory and OS.get_memory_info()["free"] and emits signals when budgets are exceeded.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

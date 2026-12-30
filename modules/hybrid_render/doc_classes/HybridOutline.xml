@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridOutline" inherits="RefCounted" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Dual-mode anime outline generator supporting camera-compensated Inverted Hull and Persona-style depth+normal post-process outlines.
+	</brief_description>
+	<description>
+		Offers static helpers to attach vertex-color masked Inverted Hull passes or sky-preserving full-screen depth+normal edge overlays.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

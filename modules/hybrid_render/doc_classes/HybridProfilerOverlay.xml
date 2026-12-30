@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridProfilerOverlay" inherits="CanvasLayer" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Real-time HUD performance profiler showing FPS, 1% Low FPS, frame time sparkline, draw calls, primitives, VRAM, and free RAM.
+	</brief_description>
+	<description>
+		Toggleable runtime overlay designed for live RX 580 and desktop profiling.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

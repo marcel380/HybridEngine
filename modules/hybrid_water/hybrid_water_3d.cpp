@@ -70,6 +70,13 @@ uniform float u_crest_foam_threshold = 0.95;
 uniform float u_foam_intensity = 0.0;
 uniform float u_caustics_strength = 0.16;
 
+// HybridWater3D v2: Flowmaps & River Current advection (zero white foam!)
+uniform vec2 u_flow_velocity = vec2(0.0, 0.0);
+uniform float u_flow_strength = 1.0;
+uniform sampler2D u_flow_map : filter_linear, repeat_enable;
+uniform bool u_has_flow_map = false;
+uniform vec2 u_water_size = vec2(64.0, 64.0);
+
 uniform vec4 u_ripple_pos_time[32];
 uniform vec4 u_ripple_params[32];
 
@@ -248,7 +255,14 @@ void fragment() {
 	float dist_aa = 1.0 - smoothstep(18.0, 88.0, cam_dist);
 
 	// Exact C-infinity per-pixel liquid normal (completely eliminates triangular/cubic facets!)
-	vec2 total_grad = eval_liquid_gradient(v_world_pos.xz, wdir, u_time, wind_factor, base_amp, dist_aa);
+	vec2 flow_vec = u_flow_velocity * u_flow_strength;
+	if (u_has_flow_map) {
+		vec2 fm_uv = fract(v_world_pos.xz / max(u_water_size, vec2(1.0)) + vec2(0.5));
+		vec2 fm_dir = texture(u_flow_map, fm_uv).rg * 2.0 - vec2(1.0);
+		flow_vec += fm_dir * (2.5 * u_flow_strength);
+	}
+	vec2 advected_xz = v_world_pos.xz - flow_vec * u_time * 0.45;
+	vec2 total_grad = eval_liquid_gradient(advected_xz, wdir, u_time, wind_factor, base_amp, dist_aa);
 	total_grad += eval_ripples_gradient(v_world_pos.xz, u_time);
 
 	vec3 world_n = normalize(vec3(-total_grad.x, 1.0, -total_grad.y));
@@ -506,6 +520,13 @@ void HybridWater3D::_sync_shader_parameters() {
 	water_material->set_shader_parameter(SNAME("u_crest_foam_threshold"), crest_foam_threshold);
 	water_material->set_shader_parameter(SNAME("u_foam_intensity"), foam_intensity);
 	water_material->set_shader_parameter(SNAME("u_caustics_strength"), caustics_strength);
+	water_material->set_shader_parameter(SNAME("u_flow_velocity"), flow_velocity);
+	water_material->set_shader_parameter(SNAME("u_flow_strength"), flow_strength);
+	water_material->set_shader_parameter(SNAME("u_has_flow_map"), flow_map.is_valid());
+	if (flow_map.is_valid()) {
+		water_material->set_shader_parameter(SNAME("u_flow_map"), flow_map);
+	}
+	water_material->set_shader_parameter(SNAME("u_water_size"), water_size);
 
 	if (underwater_material.is_valid()) {
 		underwater_material->set_shader_parameter(SNAME("u_fog_density"), underwater_fog_density);
@@ -677,9 +698,10 @@ void HybridWater3D::_step_water_interactions(double p_delta) {
 				const Vector3 buoy_force = buoy_dir * (mass * buoyancy_strength * submerged_factor);
 				rb->apply_central_force(buoy_force);
 
-				// Hydrodynamic linear & angular drag
-				const Vector3 vel = rb->get_linear_velocity();
-				const Vector3 drag_force = -vel * (mass * water_drag * CLAMP(submerged_factor, 0.25f, 1.5f));
+				// Hydrodynamic linear & angular drag (relative to live river current velocity in v2!)
+				const Vector3 cur_flow = get_flow_velocity_at(pos);
+				const Vector3 rel_vel = rb->get_linear_velocity() - cur_flow;
+				const Vector3 drag_force = -rel_vel * (mass * water_drag * CLAMP(submerged_factor, 0.25f, 1.5f));
 				rb->apply_central_force(drag_force);
 
 				const Vector3 ang_vel = rb->get_angular_velocity();
@@ -1068,6 +1090,38 @@ void HybridWater3D::set_water_angular_drag(float p_drag) {
 	water_angular_drag = CLAMP(p_drag, 0.0f, 20.0f);
 }
 
+void HybridWater3D::set_flow_velocity(const Vector2 &p_velocity) {
+	flow_velocity = p_velocity;
+	_sync_shader_parameters();
+}
+
+void HybridWater3D::set_flow_strength(float p_strength) {
+	flow_strength = CLAMP(p_strength, 0.0f, 10.0f);
+	_sync_shader_parameters();
+}
+
+void HybridWater3D::set_flow_map(const Ref<Texture2D> &p_tex) {
+	flow_map = p_tex;
+	_sync_shader_parameters();
+}
+
+Vector3 HybridWater3D::get_flow_velocity_at(const Vector3 &p_world_pos) const {
+	Vector2 flow = flow_velocity * flow_strength;
+	if (flow_map.is_valid()) {
+		Ref<Image> img = flow_map->get_image();
+		if (img.is_valid() && !img->is_empty()) {
+			Vector3 local = is_inside_tree() ? to_local(p_world_pos) : p_world_pos;
+			float u = Math::fposmod(float(local.x) / MAX(1.0f, water_size.x) + 0.5f, 1.0f);
+			float v = Math::fposmod(float(local.z) / MAX(1.0f, water_size.y) + 0.5f, 1.0f);
+			int px = CLAMP(int(u * float(img->get_width() - 1)), 0, img->get_width() - 1);
+			int py = CLAMP(int(v * float(img->get_height() - 1)), 0, img->get_height() - 1);
+			Color c = img->get_pixel(px, py);
+			flow += Vector2(c.r * 2.0f - 1.0f, c.g * 2.0f - 1.0f) * (2.5f * flow_strength);
+		}
+	}
+	return Vector3(flow.x, 0.0f, flow.y);
+}
+
 void HybridWater3D::_bind_methods() {
 	// Dimensions & Mesh
 	ClassDB::bind_method(D_METHOD("set_water_size", "size"), &HybridWater3D::set_water_size);
@@ -1154,6 +1208,14 @@ void HybridWater3D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_water_angular_drag", "drag"), &HybridWater3D::set_water_angular_drag);
 	ClassDB::bind_method(D_METHOD("get_water_angular_drag"), &HybridWater3D::get_water_angular_drag);
 
+	ClassDB::bind_method(D_METHOD("set_flow_velocity", "velocity"), &HybridWater3D::set_flow_velocity);
+	ClassDB::bind_method(D_METHOD("get_flow_velocity"), &HybridWater3D::get_flow_velocity);
+	ClassDB::bind_method(D_METHOD("set_flow_strength", "strength"), &HybridWater3D::set_flow_strength);
+	ClassDB::bind_method(D_METHOD("get_flow_strength"), &HybridWater3D::get_flow_strength);
+	ClassDB::bind_method(D_METHOD("set_flow_map", "flow_map"), &HybridWater3D::set_flow_map);
+	ClassDB::bind_method(D_METHOD("get_flow_map"), &HybridWater3D::get_flow_map);
+	ClassDB::bind_method(D_METHOD("get_flow_velocity_at", "world_position"), &HybridWater3D::get_flow_velocity_at);
+
 	// Runtime API
 	ClassDB::bind_method(D_METHOD("apply_weather_preset", "preset"), &HybridWater3D::apply_weather_preset);
 	ClassDB::bind_method(D_METHOD("add_ripple", "world_position", "strength", "radius"), &HybridWater3D::add_ripple, DEFVAL(0.35f), DEFVAL(1.1f));
@@ -1214,6 +1276,11 @@ void HybridWater3D::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "buoyancy_strength", PROPERTY_HINT_RANGE, "0.0,60.0,0.5"), "set_buoyancy_strength", "get_buoyancy_strength");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "water_drag", PROPERTY_HINT_RANGE, "0.0,15.0,0.1"), "set_water_drag", "get_water_drag");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "water_angular_drag", PROPERTY_HINT_RANGE, "0.0,15.0,0.1"), "set_water_angular_drag", "get_water_angular_drag");
+
+	ADD_GROUP("River Flow & Flowmaps (v2)", "");
+	ADD_PROPERTY(PropertyInfo(Variant::VECTOR2, "flow_velocity"), "set_flow_velocity", "get_flow_velocity");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "flow_strength", PROPERTY_HINT_RANGE, "0.0,10.0,0.05"), "set_flow_strength", "get_flow_strength");
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "flow_map", PROPERTY_HINT_RESOURCE_TYPE, "Texture2D"), "set_flow_map", "get_flow_map");
 
 	ADD_SIGNAL(MethodInfo("body_splashed",
 			PropertyInfo(Variant::OBJECT, "body", PROPERTY_HINT_RESOURCE_TYPE, "Node3D"),

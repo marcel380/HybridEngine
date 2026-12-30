@@ -20,11 +20,14 @@
 #include "servers/rendering/rendering_server.h"
 
 #ifndef _3D_DISABLED
+#include "scene/3d/light_3d.h"
 #include "scene/3d/world_environment.h"
 #include "scene/resources/3d/sky_material.h"
 #include "scene/resources/3d/world_3d.h"
 #include "scene/resources/sky.h"
 #endif // _3D_DISABLED
+
+#include "core/os/os.h"
 
 namespace {
 
@@ -33,9 +36,14 @@ constexpr const char *K_PRESET = "hybrid_engine/graphics/preset";
 constexpr const char *K_RAY_TRACING_GI = "hybrid_engine/graphics/ray_tracing_gi";
 constexpr const char *K_DETAILED_SHADOWS = "hybrid_engine/graphics/detailed_shadows";
 constexpr const char *K_SHADOW_QUALITY = "hybrid_engine/graphics/shadow_quality";
+constexpr const char *K_SHADOW_TEXEL_SNAPPING = "hybrid_engine/graphics/shadow_texel_snapping";
+constexpr const char *K_FOLIAGE_SHADOW_DIST = "hybrid_engine/graphics/foliage_shadow_max_distance";
 constexpr const char *K_ADVANCED_REFLECTIONS = "hybrid_engine/graphics/advanced_reflections";
 constexpr const char *K_VOLUMETRIC_ATMOSPHERE = "hybrid_engine/graphics/volumetric_atmosphere";
 constexpr const char *K_CINEMATIC_POST_FX = "hybrid_engine/graphics/cinematic_post_fx";
+constexpr const char *K_UPSCALING_MODE = "hybrid_engine/graphics/upscaling_mode";
+constexpr const char *K_UPSCALING_SHARPNESS = "hybrid_engine/graphics/upscaling_sharpness";
+constexpr const char *K_UPSCALING_BACKEND = "hybrid_engine/graphics/upscaling_backend";
 constexpr const char *K_OVERRIDE_WORLD_ENV = "hybrid_engine/graphics/override_world_environment";
 constexpr const char *K_AUTO_REALISTIC_SKY = "hybrid_engine/graphics/auto_realistic_sky";
 constexpr const char *K_OCCLUSION_LOD = "hybrid_engine/graphics/occlusion_and_lod_boost";
@@ -70,6 +78,9 @@ static const char *MANAGED_SETTING_KEYS[] = {
 	"rendering/anti_aliasing/quality/use_debanding",
 	"rendering/textures/default_filters/anisotropic_filtering_level",
 	"rendering/textures/default_filters/texture_mipmap_bias",
+	"rendering/scaling_3d/mode",
+	"rendering/scaling_3d/scale",
+	"rendering/scaling_3d/fsr_sharpness",
 	"rendering/occlusion_culling/use_occlusion_culling",
 	"rendering/mesh_lod/lod_change/threshold_pixels",
 	"physics/common/max_physics_steps_per_frame",
@@ -120,9 +131,14 @@ HybridGraphics::HybridSettingsState HybridGraphics::_read_settings_state() const
 	s.ray_tracing_gi = CLAMP(int(ps->get_setting(K_RAY_TRACING_GI, GI_DISABLED)), int(GI_DISABLED), int(GI_AUTO));
 	s.detailed_shadows = bool(ps->get_setting(K_DETAILED_SHADOWS, false));
 	s.shadow_quality = CLAMP(int(ps->get_setting(K_SHADOW_QUALITY, SHADOW_DETAILED_4K)), int(SHADOW_STANDARD_2K), int(SHADOW_CINEMATIC_8K));
+	s.shadow_texel_snapping = bool(ps->get_setting(K_SHADOW_TEXEL_SNAPPING, true));
+	s.foliage_shadow_max_distance = CLAMP(float(ps->get_setting(K_FOLIAGE_SHADOW_DIST, 45.0f)), 8.0f, 256.0f);
 	s.advanced_reflections = bool(ps->get_setting(K_ADVANCED_REFLECTIONS, false));
 	s.volumetric_atmosphere = bool(ps->get_setting(K_VOLUMETRIC_ATMOSPHERE, false));
 	s.cinematic_post_fx = bool(ps->get_setting(K_CINEMATIC_POST_FX, false));
+	s.upscaling_mode = CLAMP(int(ps->get_setting(K_UPSCALING_MODE, UPSCALING_OFF)), int(UPSCALING_OFF), int(UPSCALING_FSR_ULTRA_PERFORMANCE));
+	s.upscaling_sharpness = CLAMP(float(ps->get_setting(K_UPSCALING_SHARPNESS, 0.25f)), 0.0f, 2.0f);
+	s.upscaling_backend = CLAMP(int(ps->get_setting(K_UPSCALING_BACKEND, BACKEND_AUTO_FSR2)), int(BACKEND_AUTO_FSR2), int(BACKEND_DLSS_INTERFACE));
 	s.override_world_environment = bool(ps->get_setting(K_OVERRIDE_WORLD_ENV, false));
 	s.auto_realistic_sky = bool(ps->get_setting(K_AUTO_REALISTIC_SKY, false));
 	s.occlusion_and_lod_boost = bool(ps->get_setting(K_OCCLUSION_LOD, false));
@@ -175,6 +191,9 @@ void HybridGraphics::_capture_original_snapshot() {
 		orig_vp_occlusion_culling = vp->is_using_occlusion_culling();
 		orig_vp_mesh_lod_threshold = vp->get_mesh_lod_threshold();
 		orig_vp_pos_shadow_atlas_size = vp->get_positional_shadow_atlas_size();
+		orig_vp_scaling_3d_mode = int(vp->get_scaling_3d_mode());
+		orig_vp_scaling_3d_scale = vp->get_scaling_3d_scale();
+		orig_vp_fsr_sharpness = vp->get_fsr_sharpness();
 	} else {
 		has_viewport_snapshot = false;
 	}
@@ -600,6 +619,59 @@ void HybridGraphics::_apply_post_fx_settings(const HybridSettingsState &p_state,
 	}
 }
 
+void HybridGraphics::_apply_upscaling_settings(const HybridSettingsState &p_state, Viewport *p_root_vp) {
+	if (p_state.upscaling_mode == UPSCALING_OFF) {
+		_restore_setting_key("rendering/scaling_3d/mode");
+		_restore_setting_key("rendering/scaling_3d/scale");
+		_restore_setting_key("rendering/scaling_3d/fsr_sharpness");
+		if (p_root_vp && has_viewport_snapshot) {
+			p_root_vp->set_scaling_3d_mode(Viewport::Scaling3DMode(orig_vp_scaling_3d_mode));
+			p_root_vp->set_scaling_3d_scale(orig_vp_scaling_3d_scale);
+			p_root_vp->set_fsr_sharpness(orig_vp_fsr_sharpness);
+		}
+		return;
+	}
+
+	float scale = 1.0f;
+	switch (p_state.upscaling_mode) {
+		case UPSCALING_FSR2_QUALITY:
+			scale = 0.67f;
+			break;
+		case UPSCALING_FSR2_BALANCED:
+			scale = 0.59f;
+			break;
+		case UPSCALING_FSR2_PERFORMANCE:
+			scale = 0.50f;
+			break;
+		case UPSCALING_FSR_ULTRA_PERFORMANCE:
+			scale = 0.33f;
+			break;
+		default:
+			scale = 1.0f;
+			break;
+	}
+
+	// Backend routing: FSR 1.0 spatial vs FSR 2.2 temporal (XeSS / DLSS interfaces cleanly route to FSR 2.2 until external SDK plugins are loaded).
+	const Viewport::Scaling3DMode vp_mode = (p_state.upscaling_backend == BACKEND_FSR1)
+			? Viewport::SCALING_3D_MODE_FSR
+			: Viewport::SCALING_3D_MODE_FSR2;
+
+	_set_setting_tracked("rendering/scaling_3d/mode", int(vp_mode));
+	_set_setting_tracked("rendering/scaling_3d/scale", scale);
+	_set_setting_tracked("rendering/scaling_3d/fsr_sharpness", p_state.upscaling_sharpness);
+
+	if (p_root_vp) {
+		p_root_vp->set_scaling_3d_mode(vp_mode);
+		p_root_vp->set_scaling_3d_scale(scale);
+		p_root_vp->set_fsr_sharpness(p_state.upscaling_sharpness);
+		// FSR 2.2 handles temporal anti-aliasing natively; disable MSAA to stay RX 580-safe & sharp.
+		if (vp_mode == Viewport::SCALING_3D_MODE_FSR2) {
+			p_root_vp->set_msaa_3d(Viewport::MSAA_DISABLED);
+			p_root_vp->set_use_taa(false);
+		}
+	}
+}
+
 void HybridGraphics::_apply_occlusion_lod_settings(const HybridSettingsState &p_state, Viewport *p_root_vp) {
 	if (!p_state.occlusion_and_lod_boost) {
 		_restore_setting_key("rendering/occlusion_culling/use_occlusion_culling");
@@ -756,6 +828,7 @@ void HybridGraphics::_apply_active_state(const HybridSettingsState &p_state, boo
 	_apply_reflection_settings(p_state);
 	_apply_volumetric_settings(p_state);
 	_apply_post_fx_settings(p_state, root_vp);
+	_apply_upscaling_settings(p_state, root_vp);
 	_apply_occlusion_lod_settings(p_state, root_vp);
 	_apply_physics_settings(p_state);
 
@@ -857,6 +930,9 @@ void HybridGraphics::restore_original_settings() {
 			vp->set_use_occlusion_culling(orig_vp_occlusion_culling);
 			vp->set_mesh_lod_threshold(orig_vp_mesh_lod_threshold);
 			vp->set_positional_shadow_atlas_size(orig_vp_pos_shadow_atlas_size);
+			vp->set_scaling_3d_mode(Viewport::Scaling3DMode(orig_vp_scaling_3d_mode));
+			vp->set_scaling_3d_scale(orig_vp_scaling_3d_scale);
+			vp->set_fsr_sharpness(orig_vp_fsr_sharpness);
 		}
 
 		_ensure_auto_realistic_sky(false);
@@ -1276,7 +1352,7 @@ Dictionary HybridGraphics::get_active_capabilities() const {
 	HybridSettingsState state = _read_settings_state();
 	String physics_engine = ps ? String(ps->get_setting("physics/3d/physics_engine", "DEFAULT")) : String("DEFAULT");
 
-	caps["hybrid_engine_version"] = "1.1.0";
+	caps["hybrid_engine_version"] = "3.0.0";
 	caps["gpu_name"] = gpu_name;
 	caps["gpu_vendor"] = gpu_vendor;
 	caps["rendering_driver"] = rs ? rs->get_current_rendering_driver_name() : String();
@@ -1286,6 +1362,11 @@ Dictionary HybridGraphics::get_active_capabilities() const {
 	caps["hardware_raytracing_supported"] = hw_rt;
 	caps["hardware_raytracing_pipeline"] = hw_rt_pipeline;
 	caps["hardware_ray_query"] = hw_ray_query;
+	caps["upscaling_mode"] = state.upscaling_mode;
+	caps["upscaling_sharpness"] = state.upscaling_sharpness;
+	caps["upscaling_backend"] = state.upscaling_backend;
+	caps["shadow_texel_snapping"] = state.shadow_texel_snapping;
+	caps["foliage_shadow_max_distance"] = state.foliage_shadow_max_distance;
 	caps["enabled"] = state.enabled;
 	caps["preset"] = state.preset;
 	caps["requested_gi_mode"] = state.ray_tracing_gi;
@@ -1314,10 +1395,139 @@ Dictionary HybridGraphics::_build_summary(const HybridSettingsState &p_state) co
 	summary["volumetric_atmosphere"] = p_state.volumetric_atmosphere;
 	summary["cinematic_post_fx"] = p_state.cinematic_post_fx;
 	summary["override_world_environment"] = p_state.override_world_environment;
+	summary["upscaling_mode"] = p_state.upscaling_mode;
+	summary["upscaling_sharpness"] = p_state.upscaling_sharpness;
 	summary["occlusion_and_lod_boost"] = p_state.occlusion_and_lod_boost;
 	summary["enhanced_3d_physics"] = p_state.enhanced_3d_physics;
 	summary["physics_interpolation_3d"] = p_state.physics_interpolation_3d;
 	return summary;
+}
+
+Dictionary HybridGraphics::get_raytracing_diagnostics() const {
+	Dictionary d;
+	RenderingServer *rs = RenderingServer::get_singleton();
+	RenderingDevice *rd = rs ? rs->get_rendering_device() : nullptr;
+	bool rt_pipe = rd ? rd->has_feature(RenderingDevice::SUPPORTS_RAYTRACING_PIPELINE) : false;
+	bool ray_query = rd ? rd->has_feature(RenderingDevice::SUPPORTS_RAY_QUERY) : false;
+	bool hw_rt = rt_pipe || ray_query;
+
+	d["hardware_raytracing_supported"] = hw_rt;
+	d["vk_khr_ray_tracing_pipeline_or_dxr"] = rt_pipe;
+	d["vk_khr_ray_query_or_inline_rt"] = ray_query;
+	d["gpu_name"] = rs ? rs->get_video_adapter_name() : String();
+	d["gpu_vendor"] = rs ? rs->get_video_adapter_vendor() : String();
+	d["rendering_driver"] = rs ? rs->get_current_rendering_driver_name() : String();
+	d["fallback_gi_pipeline"] = hw_rt ? "Hybrid HW-RT Ready + SDFGI/SSIL" : "Software GI (SDFGI + SSIL + LightmapGI)";
+	return d;
+}
+
+void HybridGraphics::set_upscaling_mode(int p_mode, float p_sharpness) {
+	ERR_FAIL_INDEX(p_mode, int(UPSCALING_FSR_ULTRA_PERFORMANCE) + 1);
+	ProjectSettings *ps = ProjectSettings::get_singleton();
+	if (!ps) {
+		return;
+	}
+	is_applying = true;
+	ps->set_setting(K_ENABLED, true);
+	ps->set_setting(K_UPSCALING_MODE, p_mode);
+	ps->set_setting(K_UPSCALING_SHARPNESS, CLAMP(p_sharpness, 0.0f, 2.0f));
+	HybridSettingsState state = _read_settings_state();
+	_apply_active_state(state, true);
+	last_state = _read_settings_state();
+	is_applying = false;
+}
+
+int HybridGraphics::get_upscaling_mode() const {
+	ProjectSettings *ps = ProjectSettings::get_singleton();
+	return ps ? int(ps->get_setting(K_UPSCALING_MODE, int(UPSCALING_OFF))) : int(UPSCALING_OFF);
+}
+
+void HybridGraphics::configure_directional_light_shadows(Node *p_light, bool p_stabilize_cascades) const {
+#ifndef _3D_DISABLED
+	DirectionalLight3D *dl = Object::cast_to<DirectionalLight3D>(p_light);
+	ERR_FAIL_NULL(dl);
+	HybridSettingsState st = _read_settings_state();
+	dl->set_shadow(true);
+	dl->set_shadow_mode(DirectionalLight3D::SHADOW_PARALLEL_4_SPLITS);
+	dl->set_blend_splits(true);
+	dl->set_param(Light3D::PARAM_SHADOW_MAX_DISTANCE, st.preset == PRESET_PERFORMANCE ? 120.0f : (st.preset == PRESET_ULTRA ? 260.0f : 180.0f));
+	dl->set_param(Light3D::PARAM_SHADOW_SPLIT_1_OFFSET, 0.10f);
+	dl->set_param(Light3D::PARAM_SHADOW_SPLIT_2_OFFSET, 0.28f);
+	dl->set_param(Light3D::PARAM_SHADOW_SPLIT_3_OFFSET, 0.56f);
+	dl->set_param(Light3D::PARAM_SHADOW_FADE_START, 0.85f);
+	if (p_stabilize_cascades && st.shadow_texel_snapping) {
+		dl->set_param(Light3D::PARAM_SHADOW_BIAS, 0.04f);
+		dl->set_param(Light3D::PARAM_SHADOW_NORMAL_BIAS, 1.35f);
+		dl->set_param(Light3D::PARAM_SHADOW_BLUR, 1.35f);
+		dl->set_param(Light3D::PARAM_SHADOW_PANCAKE_SIZE, 20.0f);
+	}
+#endif
+}
+
+Dictionary HybridGraphics::auto_detect_optimal_preset(bool p_apply) {
+	RenderingServer *rs = RenderingServer::get_singleton();
+	RenderingDevice *rd = rs ? rs->get_rendering_device() : nullptr;
+
+	String gpu_name = rs ? rs->get_video_adapter_name() : String();
+	if (gpu_name.is_empty() && rd) {
+		gpu_name = rd->get_device_name();
+	}
+	String gpu_vendor = rs ? rs->get_video_adapter_vendor() : String();
+	if (gpu_vendor.is_empty() && rd) {
+		gpu_vendor = rd->get_device_vendor_name();
+	}
+
+	const String lower = gpu_name.to_lower();
+	const bool hw_rt = has_hardware_raytracing();
+	int recommended_preset = PRESET_BALANCED;
+	int recommended_upscaling = UPSCALING_OFF;
+	String tier = "mid_range_1080p60";
+
+	// Explicit calibrated detection for AMD Polaris (RX 470/480/570/580/590) & Pascal mid-range.
+	if (lower.contains("rx 580") || lower.contains("rx 570") || lower.contains("rx 590") ||
+			lower.contains("rx 480") || lower.contains("polaris") || lower.contains("gtx 1060") || lower.contains("gtx 1650")) {
+		recommended_preset = PRESET_BALANCED;
+		recommended_upscaling = UPSCALING_FSR2_QUALITY;
+		tier = "amd_polaris_rx580_calibrated";
+	} else if (lower.contains("uhd") || lower.contains("iris") || lower.contains("vega 8") ||
+			lower.contains("vega 3") || lower.contains("gt 1030") || lower.contains("mx")) {
+		recommended_preset = PRESET_PERFORMANCE;
+		recommended_upscaling = UPSCALING_FSR2_BALANCED;
+		tier = "igpu_or_entry_level";
+	} else if (hw_rt && (lower.contains("4090") || lower.contains("4080") || lower.contains("4070") ||
+								lower.contains("5090") || lower.contains("5080") || lower.contains("5070") ||
+								lower.contains("3090") || lower.contains("3080") || lower.contains("7900") ||
+								lower.contains("7800") || lower.contains("9070") || lower.contains("6800") || lower.contains("6900"))) {
+		recommended_preset = PRESET_ULTRA;
+		recommended_upscaling = UPSCALING_OFF;
+		tier = "high_end_hw_rt";
+	} else if (hw_rt) {
+		recommended_preset = PRESET_BALANCED;
+		recommended_upscaling = UPSCALING_FSR2_QUALITY;
+		tier = "mid_high_hw_rt";
+	}
+
+	double ram_free_mb = 0.0;
+	if (OS::get_singleton()) {
+		Dictionary mem = OS::get_singleton()->get_memory_info();
+		ram_free_mb = double(int64_t(mem.get("free", int64_t(0)))) / (1024.0 * 1024.0);
+	}
+
+	if (p_apply) {
+		apply_preset(recommended_preset);
+		set_upscaling_mode(recommended_upscaling, 0.25f);
+	}
+
+	Dictionary result;
+	result["gpu_name"] = gpu_name;
+	result["gpu_vendor"] = gpu_vendor;
+	result["gpu_tier"] = tier;
+	result["hardware_raytracing_supported"] = hw_rt;
+	result["recommended_preset"] = recommended_preset;
+	result["recommended_upscaling_mode"] = recommended_upscaling;
+	result["ram_free_mb"] = ram_free_mb;
+	result["applied"] = p_apply;
+	return result;
 }
 
 void HybridGraphics::_bind_methods() {
@@ -1336,7 +1546,12 @@ void HybridGraphics::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("apply_to_environment", "env"), &HybridGraphics::apply_to_environment);
 	ClassDB::bind_method(D_METHOD("restore_environment", "env"), &HybridGraphics::restore_environment);
 	ClassDB::bind_method(D_METHOD("has_hardware_raytracing"), &HybridGraphics::has_hardware_raytracing);
+	ClassDB::bind_method(D_METHOD("get_raytracing_diagnostics"), &HybridGraphics::get_raytracing_diagnostics);
 	ClassDB::bind_method(D_METHOD("get_active_capabilities"), &HybridGraphics::get_active_capabilities);
+	ClassDB::bind_method(D_METHOD("set_upscaling_mode", "mode", "sharpness"), &HybridGraphics::set_upscaling_mode, DEFVAL(0.25f));
+	ClassDB::bind_method(D_METHOD("get_upscaling_mode"), &HybridGraphics::get_upscaling_mode);
+	ClassDB::bind_method(D_METHOD("configure_directional_light_shadows", "light", "stabilize_cascades"), &HybridGraphics::configure_directional_light_shadows, DEFVAL(true));
+	ClassDB::bind_method(D_METHOD("auto_detect_optimal_preset", "apply"), &HybridGraphics::auto_detect_optimal_preset, DEFVAL(false));
 
 	ADD_SIGNAL(MethodInfo("settings_applied", PropertyInfo(Variant::DICTIONARY, "summary")));
 
@@ -1354,4 +1569,16 @@ void HybridGraphics::_bind_methods() {
 	BIND_ENUM_CONSTANT(SHADOW_STANDARD_2K);
 	BIND_ENUM_CONSTANT(SHADOW_DETAILED_4K);
 	BIND_ENUM_CONSTANT(SHADOW_CINEMATIC_8K);
+
+	BIND_ENUM_CONSTANT(UPSCALING_OFF);
+	BIND_ENUM_CONSTANT(UPSCALING_FSR2_QUALITY);
+	BIND_ENUM_CONSTANT(UPSCALING_FSR2_BALANCED);
+	BIND_ENUM_CONSTANT(UPSCALING_FSR2_PERFORMANCE);
+	BIND_ENUM_CONSTANT(UPSCALING_FSR_ULTRA_PERFORMANCE);
+
+	BIND_ENUM_CONSTANT(BACKEND_AUTO_FSR2);
+	BIND_ENUM_CONSTANT(BACKEND_FSR1);
+	BIND_ENUM_CONSTANT(BACKEND_FSR2);
+	BIND_ENUM_CONSTANT(BACKEND_XESS_INTERFACE);
+	BIND_ENUM_CONSTANT(BACKEND_DLSS_INTERFACE);
 }

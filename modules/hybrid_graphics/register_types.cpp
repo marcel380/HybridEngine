@@ -63,6 +63,34 @@ static void _register_hybrid_project_settings() {
 			PropertyInfo(Variant::BOOL, "hybrid_engine/graphics/cinematic_post_fx"),
 			false);
 
+	GLOBAL_DEF_BASIC(
+			PropertyInfo(
+					Variant::INT,
+					"hybrid_engine/graphics/upscaling_mode",
+					PROPERTY_HINT_ENUM,
+					String::utf8("Desactivado,FSR 2.2 Calidad (0.67x),FSR 2.2 Equilibrado (0.59x),FSR 2.2 Rendimiento (0.50x),FSR Ultra Rendimiento (0.33x)")),
+			HybridGraphics::UPSCALING_OFF);
+
+	GLOBAL_DEF(
+			PropertyInfo(Variant::FLOAT, "hybrid_engine/graphics/upscaling_sharpness", PROPERTY_HINT_RANGE, "0.0,2.0,0.05"),
+			0.25f);
+
+	GLOBAL_DEF(
+			PropertyInfo(
+					Variant::INT,
+					"hybrid_engine/graphics/upscaling_backend",
+					PROPERTY_HINT_ENUM,
+					String::utf8("Auto (FSR 2.2),FSR 1.0 (Espacial),FSR 2.2 (Temporal),XeSS (Interfaz Lista),DLSS (Interfaz Lista)")),
+			HybridGraphics::BACKEND_AUTO_FSR2);
+
+	GLOBAL_DEF(
+			PropertyInfo(Variant::BOOL, "hybrid_engine/graphics/shadow_texel_snapping"),
+			true);
+
+	GLOBAL_DEF(
+			PropertyInfo(Variant::FLOAT, "hybrid_engine/graphics/foliage_shadow_max_distance", PROPERTY_HINT_RANGE, "8.0,256.0,1.0,suffix:m"),
+			45.0f);
+
 	GLOBAL_DEF(
 			PropertyInfo(Variant::BOOL, "hybrid_engine/graphics/override_world_environment"),
 			false);

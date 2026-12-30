@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridPostFXVolume3D" inherits="Node3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Priority-blended spatial volume for color grading LUTs, selective bloom, bokeh DoF, vignette, chromatic aberration, and motion blur.
+	</brief_description>
+	<description>
+		Smoothly interpolates cinematic post-processing parameters across overlapping volumes and applies them to Camera3D, Environment, and screen overlays.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

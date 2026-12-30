@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridPool" inherits="Object" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Native C++ object and scene pool singleton with pre-warming and O(1) acquire/release recycling.
+	</brief_description>
+	<description>
+		Eliminates allocation spikes for projectiles, VFX, damage numbers, and enemies.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

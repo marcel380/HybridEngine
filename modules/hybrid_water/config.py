@@ -8,7 +8,9 @@ def configure(env):
 
 def get_doc_classes():
     return [
+        "HybridBuoyancyBody3D",
         "HybridWater3D",
+        "HybridWaterfall3D",
     ]
 
 
