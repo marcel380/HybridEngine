@@ -8,6 +8,7 @@
 #include "register_types.h"
 
 #include "hybrid_graphics.h"
+#include "hybrid_upscaler_backend.h"
 
 #include "core/config/engine.h"
 #include "core/config/project_settings.h"
@@ -141,6 +142,7 @@ void initialize_hybrid_graphics_module(ModuleInitializationLevel p_level) {
 
 	_register_hybrid_project_settings();
 
+	GDREGISTER_CLASS(HybridUpscalerBackend);
 	GDREGISTER_CLASS(HybridGraphics);
 	hybrid_graphics_singleton = memnew(HybridGraphics);
 	Engine::get_singleton()->add_singleton(Engine::Singleton("HybridGraphics", hybrid_graphics_singleton));

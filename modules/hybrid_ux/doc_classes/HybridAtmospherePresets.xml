@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridAtmospherePresets" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Eight 1-click curated atmosphere lighting and sky palettes with Undo/Redo snapshot support.
+	</brief_description>
+	<description>
+		Applies and reverts 8 curated atmosphere presets (Manana Clara, Mediodia Anime, Hora Dorada, Atardecer Carmesi, Noche Urbana, Tormenta, Niebla Mistica, Cueva) to [WorldEnvironment] and [DirectionalLight3D].
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

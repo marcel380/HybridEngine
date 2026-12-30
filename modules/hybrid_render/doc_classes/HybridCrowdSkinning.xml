@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridCrowdSkinning" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		GPU Vertex Animation Texture (VAT) and instanced MultiMesh crowd skinning for 100+ characters.
+	</brief_description>
+	<description>
+		Bakes procedural/pose animation offsets into an RGBA32F Vertex Animation Texture and drives hundreds of crowd characters in a single MultiMesh draw call on GPU.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

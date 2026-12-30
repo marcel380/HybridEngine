@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridViewportSplitCompare" inherits="CanvasLayer" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Draggable horizontal A/B split-screen viewport comparator overlay.
+	</brief_description>
+	<description>
+		Renders a GPU split-screen shader overlay comparing two textures or viewports side by side (e.g., HybridToon vs PBR, FSR On vs Off, Post-FX On vs Off) with an interactive draggable divider.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include "hybrid_upscaler_backend.h"
+
 #include "core/object/object.h"
 #include "core/templates/hash_map.h"
 #include "core/variant/dictionary.h"
@@ -166,6 +168,11 @@ private:
 	Ref<Environment> auto_fallback_env;
 	bool auto_fallback_attached = false;
 
+	// T008: Extensible Upscaling/FrameGen backend registry.
+	mutable HashMap<StringName, Ref<HybridUpscalerBackend>> upscaler_backends;
+	StringName active_upscaler_backend_id = StringName("fsr2");
+	void _ensure_default_upscalers() const;
+
 	HybridSettingsState _read_settings_state() const;
 	void _capture_original_snapshot();
 	void _restore_setting_key(const String &p_key);
@@ -224,6 +231,12 @@ public:
 
 	void set_upscaling_mode(int p_mode, float p_sharpness = 0.25f);
 	int get_upscaling_mode() const;
+	bool register_upscaler_backend(const Ref<HybridUpscalerBackend> &p_backend);
+	void unregister_upscaler_backend(const StringName &p_backend_id);
+	PackedStringArray get_registered_upscaler_backends() const;
+	Ref<HybridUpscalerBackend> get_upscaler_backend(const StringName &p_backend_id) const;
+	bool select_upscaler_backend(const StringName &p_backend_id);
+	StringName get_active_upscaler_backend_id() const { return active_upscaler_backend_id; }
 	void configure_directional_light_shadows(Node *p_light, bool p_stabilize_cascades = true) const;
 	Dictionary auto_detect_optimal_preset(bool p_apply = false);
 

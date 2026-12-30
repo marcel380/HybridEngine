@@ -23,6 +23,15 @@ def get_doc_classes():
         "HybridBugReporter",
         "HybridChunkDebugOverlay",
         "HybridInputMacro",
+        "HybridMaterialBatchConverter",
+        "HybridFaceSDFHelper",
+        "HybridCharacterImportTester",
+        "HybridViewportSplitCompare",
+        "HybridAtmospherePresets",
+        "HybridViewportDiagnostics",
+        "HybridSmartCollisionAssistant",
+        "HybridSceneMaterialPreviewer",
+        "HybridBakeAssistant",
     ]
 
 

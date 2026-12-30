@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridVirtualTextureManager" inherits="Object" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Streaming Virtual Texture page-table manager enforcing a strict VRAM tile budget.
+	</brief_description>
+	<description>
+		Tracks resident texture tiles and mipmaps with LRU eviction under a configurable VRAM ceiling (default 5.5 GB for 8 GB RX 580 GPUs).
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

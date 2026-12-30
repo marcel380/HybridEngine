@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridDeviceRecovery" inherits="Object" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Vulkan Device Lost diagnostic recorder and safe fallback profile recovery guard.
+	</brief_description>
+	<description>
+		Records the last active render pass and shader when a critical GPU device failure occurs and applies a safe Polaris fallback profile on relaunch.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

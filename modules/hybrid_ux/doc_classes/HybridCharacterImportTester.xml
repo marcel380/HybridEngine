@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridCharacterImportTester" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Quick character import preview rig with idle/walk/run motion and HybridSpringBone3D wind testing.
+	</brief_description>
+	<description>
+		Previews imported .glb/.fbx/.vrm characters under idle, walk, and run motion while applying live wind forces to child [HybridSpringBone3D] nodes before import confirmation.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

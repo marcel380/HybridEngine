@@ -8,17 +8,27 @@ def configure(env):
 
 def get_doc_classes():
     return [
+        "HybridAsyncComputeScheduler",
+        "HybridCrowdSkinning",
         "HybridDecalPool3D",
+        "HybridDeviceRecovery",
+        "HybridDRSController",
+        "HybridGPUCuller",
         "HybridLightLODManager",
         "HybridMaterialLibrary",
         "HybridMemoryBudget",
+        "HybridMeshletBuilder",
+        "HybridMeshletInstance3D",
         "HybridOutline",
         "HybridPool",
         "HybridPostFXVolume3D",
         "HybridProfilerOverlay",
+        "HybridPSOCacheManager",
+        "HybridShadowPageCache",
         "HybridTexturePolicy",
         "HybridToonMaterial",
         "HybridVFX3D",
+        "HybridVirtualTextureManager",
     ]
 
 

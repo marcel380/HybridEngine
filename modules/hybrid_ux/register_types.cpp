@@ -7,6 +7,7 @@
 
 #include "register_types.h"
 
+#include "hybrid_art_tools.h"
 #include "hybrid_playtest_tools.h"
 #include "hybrid_stability_bench.h"
 #include "hybrid_wizard_doctor.h"
@@ -143,6 +144,10 @@ public:
 
 	HybridUXEditorPlugin() {
 		all_commands.push_back("Play Here (Launch Scene from 3D Editor Camera)");
+		all_commands.push_back("Art: Batch Convert PBR <-> HybridToonMaterial");
+		all_commands.push_back("Art: Apply 1-Click Atmosphere Preset (8 Palettes)");
+		all_commands.push_back("Art: Viewport Diagnostic Mode (Texel Density / Overdraw / Slopes / Biomes)");
+		all_commands.push_back("Art: Safe Ordered Bake Assistant (Lightmap / Probes / HLOD)");
 		all_commands.push_back("Hybrid Quick Setup Wizard (Realistic / Anime Toon / Handheld 800p)");
 		all_commands.push_back("Run Hybrid Doctor (Project Audit & Auto-Fix)");
 		all_commands.push_back("Starter Kit: Add HybridWater3D Lake");
@@ -183,10 +188,19 @@ void initialize_hybrid_ux_module(ModuleInitializationLevel p_level) {
 		GDREGISTER_CLASS(HybridBugReporter);
 		GDREGISTER_CLASS(HybridChunkDebugOverlay);
 		GDREGISTER_CLASS(HybridInputMacro);
+		GDREGISTER_CLASS(HybridMaterialBatchConverter);
+		GDREGISTER_CLASS(HybridViewportSplitCompare);
+		GDREGISTER_CLASS(HybridBakeAssistant);
 #ifndef _3D_DISABLED
 		GDREGISTER_CLASS(HybridScatterTool);
 		GDREGISTER_CLASS(HybridFreeCam);
 		GDREGISTER_CLASS(HybridFlowTrigger3D);
+		GDREGISTER_CLASS(HybridFaceSDFHelper);
+		GDREGISTER_CLASS(HybridCharacterImportTester);
+		GDREGISTER_CLASS(HybridAtmospherePresets);
+		GDREGISTER_CLASS(HybridViewportDiagnostics);
+		GDREGISTER_CLASS(HybridSmartCollisionAssistant);
+		GDREGISTER_CLASS(HybridSceneMaterialPreviewer);
 #endif
 
 		_register_ux_project_settings();
@@ -214,6 +228,10 @@ void uninitialize_hybrid_ux_module(ModuleInitializationLevel p_level) {
 	if (p_level != MODULE_INITIALIZATION_LEVEL_SCENE) {
 		return;
 	}
+	HybridViewportSplitCompare::cleanup_shared_shader();
+#ifndef _3D_DISABLED
+	HybridViewportDiagnostics::cleanup_shared_shaders();
+#endif
 	if (hybrid_playtest_session_singleton) {
 		Engine::get_singleton()->remove_singleton("HybridPlaytestSession");
 		memdelete(hybrid_playtest_session_singleton);

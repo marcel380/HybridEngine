@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridSceneMaterialPreviewer" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Material preview rig synced to the active scene's DirectionalLight3D and WorldEnvironment.
+	</brief_description>
+	<description>
+		Previews [HybridToonMaterial] and PBR materials using the open scene's real sun angle, color, energy, and sky environment instead of a neutral studio sphere.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridSmartCollisionAssistant" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Smart 3D collision shape recommender and generator reporting vertex savings.
+	</brief_description>
+	<description>
+		Analyzes [MeshInstance3D] geometry to suggest and build the optimal collision primitive (box, capsule, simple convex, or VHACD) while reporting vertex savings percentage.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

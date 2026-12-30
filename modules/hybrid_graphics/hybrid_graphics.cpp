@@ -1530,6 +1530,53 @@ Dictionary HybridGraphics::auto_detect_optimal_preset(bool p_apply) {
 	return result;
 }
 
+void HybridGraphics::_ensure_default_upscalers() const {
+	if (!upscaler_backends.has(SNAME("fsr2"))) {
+		upscaler_backends[SNAME("fsr2")] = HybridUpscalerBackend::create_native_fsr2_backend();
+	}
+}
+
+bool HybridGraphics::register_upscaler_backend(const Ref<HybridUpscalerBackend> &p_backend) {
+	ERR_FAIL_COND_V(p_backend.is_null() || p_backend->get_backend_id() == StringName(), false);
+	_ensure_default_upscalers();
+	upscaler_backends[p_backend->get_backend_id()] = p_backend;
+	return true;
+}
+
+void HybridGraphics::unregister_upscaler_backend(const StringName &p_backend_id) {
+	if (p_backend_id == SNAME("fsr2")) {
+		return; // Native FSR 2.2 fallback always remains registered.
+	}
+	upscaler_backends.erase(p_backend_id);
+	if (active_upscaler_backend_id == p_backend_id) {
+		active_upscaler_backend_id = SNAME("fsr2");
+	}
+}
+
+PackedStringArray HybridGraphics::get_registered_upscaler_backends() const {
+	_ensure_default_upscalers();
+	PackedStringArray out;
+	for (const KeyValue<StringName, Ref<HybridUpscalerBackend>> &kv : upscaler_backends) {
+		out.push_back(String(kv.key));
+	}
+	return out;
+}
+
+Ref<HybridUpscalerBackend> HybridGraphics::get_upscaler_backend(const StringName &p_backend_id) const {
+	_ensure_default_upscalers();
+	const Ref<HybridUpscalerBackend> *ptr = upscaler_backends.getptr(p_backend_id);
+	return ptr ? *ptr : Ref<HybridUpscalerBackend>();
+}
+
+bool HybridGraphics::select_upscaler_backend(const StringName &p_backend_id) {
+	_ensure_default_upscalers();
+	if (!upscaler_backends.has(p_backend_id)) {
+		return false;
+	}
+	active_upscaler_backend_id = p_backend_id;
+	return true;
+}
+
 void HybridGraphics::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_enabled", "enabled"), &HybridGraphics::set_enabled);
 	ClassDB::bind_method(D_METHOD("is_enabled"), &HybridGraphics::is_enabled);
@@ -1550,6 +1597,12 @@ void HybridGraphics::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_active_capabilities"), &HybridGraphics::get_active_capabilities);
 	ClassDB::bind_method(D_METHOD("set_upscaling_mode", "mode", "sharpness"), &HybridGraphics::set_upscaling_mode, DEFVAL(0.25f));
 	ClassDB::bind_method(D_METHOD("get_upscaling_mode"), &HybridGraphics::get_upscaling_mode);
+	ClassDB::bind_method(D_METHOD("register_upscaler_backend", "backend"), &HybridGraphics::register_upscaler_backend);
+	ClassDB::bind_method(D_METHOD("unregister_upscaler_backend", "backend_id"), &HybridGraphics::unregister_upscaler_backend);
+	ClassDB::bind_method(D_METHOD("get_registered_upscaler_backends"), &HybridGraphics::get_registered_upscaler_backends);
+	ClassDB::bind_method(D_METHOD("get_upscaler_backend", "backend_id"), &HybridGraphics::get_upscaler_backend);
+	ClassDB::bind_method(D_METHOD("select_upscaler_backend", "backend_id"), &HybridGraphics::select_upscaler_backend);
+	ClassDB::bind_method(D_METHOD("get_active_upscaler_backend_id"), &HybridGraphics::get_active_upscaler_backend_id);
 	ClassDB::bind_method(D_METHOD("configure_directional_light_shadows", "light", "stabilize_cascades"), &HybridGraphics::configure_directional_light_shadows, DEFVAL(true));
 	ClassDB::bind_method(D_METHOD("auto_detect_optimal_preset", "apply"), &HybridGraphics::auto_detect_optimal_preset, DEFVAL(false));
 

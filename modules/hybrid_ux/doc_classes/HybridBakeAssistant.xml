@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridBakeAssistant" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Safe ordered baking orchestrator for LightmapGI, ReflectionProbes, and HLODs monitoring free RAM/VRAM.
+	</brief_description>
+	<description>
+		Plans and runs ordered lighting and HLOD bake stages while monitoring Windows free RAM (OS.get_memory_info()["free"]) and GPU VRAM headroom to prevent out-of-memory crashes.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

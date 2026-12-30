@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridDRSController" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Automatic Dynamic Resolution Scaling controller targeting smooth frame times alongside FSR 2.2.
+	</brief_description>
+	<description>
+		Monitors a rolling moving average of GPU frame times and smoothly adjusts Viewport scaling_3d_scale within a safe 0.55..1.0 range to sustain target FPS.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

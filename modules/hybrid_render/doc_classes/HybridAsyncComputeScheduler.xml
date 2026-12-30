@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridAsyncComputeScheduler" inherits="Object" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Compute pass scheduler offloading volumetric clouds and post-processing over RenderingDevice.
+	</brief_description>
+	<description>
+		Queues and executes Vulkan 1.3 Compute passes on a local [RenderingDevice] with transparent fallback when hardware does not expose a separate async compute queue.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

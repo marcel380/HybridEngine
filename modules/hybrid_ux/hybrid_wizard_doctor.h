@@ -76,6 +76,9 @@ public:
 	static Dictionary audit_project(const String &p_project_dir = String(), Node *p_scene_root = nullptr);
 	static Dictionary auto_fix_project(const String &p_project_dir);
 	static Dictionary build_smart_3d_import_config(const String &p_asset_path, bool p_use_toon_material = false, int p_vhacd_preset = 1);
+	// P026: Visual VRAM Texture Auditor + 1-click .import optimizer (downscale_2k, force_bc7, enable_mipmaps).
+	static Array audit_textures_vram(const String &p_project_dir);
+	static Dictionary optimize_texture_import(const String &p_texture_path, const String &p_action);
 
 	HybridDoctor() = default;
 };

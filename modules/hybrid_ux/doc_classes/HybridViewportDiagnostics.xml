@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridViewportDiagnostics" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		3D viewport diagnostic view shaders for Texel Density, Overdraw, Climbable Slopes, and Biome Maps.
+	</brief_description>
+	<description>
+		Applies and cleanly restores real spatial diagnostic shaders across scene meshes to inspect texel density, surface overdraw, walkable/climbable slope angles, and biome elevation bands.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

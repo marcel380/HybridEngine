@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridFaceSDFHelper" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Facial SDF shadow map generator and 360-degree test light calibration helper.
+	</brief_description>
+	<description>
+		Generates calibrated facial SDF textures, binds them to [HybridToonMaterial], and rotates a test [DirectionalLight3D] 360 degrees to validate clean nose and cheek shadow transitions.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridMeshletBuilder" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Lightweight meshlet cluster partitioner (64-128 triangles) with projected screen-space error LOD selection.
+	</brief_description>
+	<description>
+		Sorts mesh triangles along a 3D Morton curve to form spatially coherent clusters with tight bounding spheres and selects visible cluster LODs by projected pixel error on standard Vulkan 1.3 GPUs.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

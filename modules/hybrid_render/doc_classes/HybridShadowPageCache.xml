@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridShadowPageCache" inherits="Object" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Virtual shadow map static page cache invalidating only moved bounds or sun shifts above threshold.
+	</brief_description>
+	<description>
+		Partitions static shadow coverage into cacheable pages to avoid re-rendering static terrain and buildings every frame while enforcing a per-frame rebake budget.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

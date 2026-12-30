@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridGPUCuller" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		GPU-driven frustum and Hi-Z occlusion culler executing on Vulkan 1.3 Compute Shaders.
+	</brief_description>
+	<description>
+		Builds a conservative Hi-Z depth pyramid and executes a standard Vulkan 1.3 Compute Shader (compatible with AMD RX 580 Polaris, with automatic CPU fallback) to cull foliage and static prop instances.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

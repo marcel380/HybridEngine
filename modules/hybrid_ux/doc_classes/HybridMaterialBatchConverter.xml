@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridMaterialBatchConverter" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Batch converter between StandardMaterial3D PBR materials and HybridToonMaterial.
+	</brief_description>
+	<description>
+		Converts individual materials or full directories between PBR and anime toon materials while preserving albedo textures, normals, roughness, metallic, and transparency metadata.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

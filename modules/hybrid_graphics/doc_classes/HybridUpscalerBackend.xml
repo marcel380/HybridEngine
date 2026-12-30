@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridUpscalerBackend" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Extensible C++ upscaling and frame generation backend interface registered with HybridGraphics.
+	</brief_description>
+	<description>
+		Provides the native AMD FSR 2.2 backend and an open registration interface allowing GDExtensions to plug in XeSS, DLSS, or FSR 3 Frame Generation without proprietary dependencies in the core engine.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

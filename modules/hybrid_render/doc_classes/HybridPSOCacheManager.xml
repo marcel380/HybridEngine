@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridPSOCacheManager" inherits="Object" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Driver-versioned offline shader and pipeline state cache eliminating repeat-boot shader stutter.
+	</brief_description>
+	<description>
+		Serializes shader and pipeline descriptors keyed by GPU adapter and driver fingerprint into a binary HYPS cache file for fast subsequent startups.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

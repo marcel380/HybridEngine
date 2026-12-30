@@ -11,7 +11,11 @@
 #include "core/io/config_file.h"
 #include "core/io/dir_access.h"
 #include "core/io/file_access.h"
+#include "core/io/image.h"
 #include "core/object/class_db.h"
+
+#include <algorithm>
+#include <vector>
 #include "scene/gui/box_container.h"
 #include "scene/gui/button.h"
 #include "scene/gui/color_rect.h"
@@ -510,8 +514,127 @@ Dictionary HybridDoctor::build_smart_3d_import_config(const String &p_asset_path
 	return cfg;
 }
 
+static void _scan_texture_files(const String &p_dir, Vector<String> &r_paths) {
+	Ref<DirAccess> da = DirAccess::open(p_dir);
+	if (da.is_null()) {
+		return;
+	}
+	da->list_dir_begin();
+	String fn = da->get_next();
+	while (!fn.is_empty()) {
+		if (fn == "." || fn == "..") {
+			fn = da->get_next();
+			continue;
+		}
+		String full = p_dir.path_join(fn);
+		if (da->current_is_dir()) {
+			if (!fn.begins_with(".")) {
+				_scan_texture_files(full, r_paths);
+			}
+		} else {
+			String ext = fn.get_extension().to_lower();
+			if (ext == "png" || ext == "jpg" || ext == "jpeg" || ext == "webp" || ext == "tga" || ext == "dds") {
+				r_paths.push_back(full);
+			}
+		}
+		fn = da->get_next();
+	}
+	da->list_dir_end();
+}
+
+Array HybridDoctor::audit_textures_vram(const String &p_project_dir) {
+	struct TexRow {
+		String path;
+		int w = 0;
+		int h = 0;
+		double vram_mb = 0.0;
+		bool has_import = false;
+	};
+	String abs_dir = ProjectSettings::get_singleton() ? ProjectSettings::get_singleton()->globalize_path(p_project_dir) : p_project_dir;
+	Vector<String> files;
+	_scan_texture_files(abs_dir, files);
+
+	std::vector<TexRow> rows;
+	rows.reserve(size_t(files.size()));
+	for (int i = 0; i < files.size(); i++) {
+		Ref<Image> img = Image::load_from_file(files[i]);
+		if (img.is_null() || img->is_empty()) {
+			continue;
+		}
+		TexRow r;
+		r.path = files[i];
+		r.w = img->get_width();
+		r.h = img->get_height();
+		// Uncompressed RGBA8 estimate with mipmap chain (1.333x), or BC7 (~1 B/px) if .import specifies VRAM compression.
+		double bpp = 4.0;
+		String imp_path = files[i] + ".import";
+		r.has_import = FileAccess::exists(imp_path);
+		if (r.has_import) {
+			Ref<ConfigFile> cf;
+			cf.instantiate();
+			if (cf->load(imp_path) == OK && int(cf->get_value("params", "compress/mode", 0)) == 2) {
+				bpp = 1.0;
+			}
+		}
+		r.vram_mb = (double(r.w) * double(r.h) * bpp * 1.3333) / (1024.0 * 1024.0);
+		rows.push_back(r);
+	}
+
+	std::sort(rows.begin(), rows.end(), [](const TexRow &a, const TexRow &b) {
+		return a.vram_mb > b.vram_mb;
+	});
+
+	Array out;
+	for (size_t i = 0; i < rows.size(); i++) {
+		Dictionary d;
+		d["path"] = rows[i].path;
+		d["width"] = rows[i].w;
+		d["height"] = rows[i].h;
+		d["vram_mb"] = rows[i].vram_mb;
+		d["has_import"] = rows[i].has_import;
+		out.push_back(d);
+	}
+	return out;
+}
+
+Dictionary HybridDoctor::optimize_texture_import(const String &p_texture_path, const String &p_action) {
+	Dictionary out;
+	out["ok"] = false;
+	String abs = ProjectSettings::get_singleton() ? ProjectSettings::get_singleton()->globalize_path(p_texture_path) : p_texture_path;
+	String imp_path = abs.ends_with(".import") ? abs : (abs + ".import");
+	Ref<ConfigFile> cf;
+	cf.instantiate();
+	if (FileAccess::exists(imp_path)) {
+		cf->load(imp_path);
+	} else {
+		cf->set_value("remap", "importer", "texture");
+		cf->set_value("remap", "type", "CompressedTexture2D");
+	}
+
+	String act = p_action.strip_edges().to_lower();
+	if (act == "downscale_2k") {
+		cf->set_value("params", "process/size_limit", 2048);
+	} else if (act == "force_bc7") {
+		cf->set_value("params", "compress/mode", 2);
+		cf->set_value("params", "compress/high_quality", true);
+	} else if (act == "enable_mipmaps") {
+		cf->set_value("params", "mipmaps/generate", true);
+	} else {
+		out["error"] = "Unknown action (expected downscale_2k, force_bc7, or enable_mipmaps).";
+		return out;
+	}
+
+	Error err = cf->save(imp_path);
+	out["ok"] = (err == OK);
+	out["import_path"] = imp_path;
+	out["action"] = act;
+	return out;
+}
+
 void HybridDoctor::_bind_methods() {
 	ClassDB::bind_static_method("HybridDoctor", D_METHOD("audit_project", "project_dir", "scene_root"), &HybridDoctor::audit_project, DEFVAL(String()), DEFVAL(Variant()));
 	ClassDB::bind_static_method("HybridDoctor", D_METHOD("auto_fix_project", "project_dir"), &HybridDoctor::auto_fix_project);
 	ClassDB::bind_static_method("HybridDoctor", D_METHOD("build_smart_3d_import_config", "asset_path", "use_toon_material", "vhacd_preset"), &HybridDoctor::build_smart_3d_import_config, DEFVAL(false), DEFVAL(1));
+	ClassDB::bind_static_method("HybridDoctor", D_METHOD("audit_textures_vram", "project_dir"), &HybridDoctor::audit_textures_vram);
+	ClassDB::bind_static_method("HybridDoctor", D_METHOD("optimize_texture_import", "texture_path", "action"), &HybridDoctor::optimize_texture_import);
 }
