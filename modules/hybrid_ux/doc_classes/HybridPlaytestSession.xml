@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridPlaytestSession" inherits="Object" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Fast playtesting session controller for Play Here, Live Tuning, Resolution Presets, and Hardware Budget simulation.
+	</brief_description>
+	<description>
+		Manages one-click editor camera Play Here spawns, runtime property overrides persisted back to .tscn/.tres files, 1-click resolution/aspect presets (1080p, 720p, Steam Deck 1280x800, Ultrawide 2560x1080), and temporary FPS/scale/VRAM budget limits.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

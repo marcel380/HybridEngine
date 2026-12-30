@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridBudgetTracker" inherits="Object" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Per-subsystem millisecond frame budget tracker integrated with HybridProfilerOverlay.
+	</brief_description>
+	<description>
+		Tracks real per-subsystem frame timings (render, water, world, physics, ai, audio) against configurable millisecond ceilings and highlights over-budget subsystems in [HybridProfilerOverlay].
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

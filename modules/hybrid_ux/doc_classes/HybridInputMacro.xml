@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridInputMacro" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Input event macro recorder and replayer with JSON persistence and physical_keycode layout safety.
+	</brief_description>
+	<description>
+		Records timestamped keyboard, mouse, and action input events to JSON using physical keycodes for automatic AZERTY/QWERTY/QWERTZ portability and replays them deterministically for automated gameplay testing.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

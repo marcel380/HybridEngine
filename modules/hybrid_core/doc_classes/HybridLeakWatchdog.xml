@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridLeakWatchdog" inherits="Object" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Automatic leak detector capturing orphan node, resource, RID, and VRAM snapshots.
+	</brief_description>
+	<description>
+		Captures labeled resource and orphan-node snapshots across scene or chunk transitions and diffs them to pinpoint exact leaked node classes, names, and VRAM deltas.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

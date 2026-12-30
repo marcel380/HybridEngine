@@ -29,7 +29,7 @@ void HybridProfilerOverlay::_ensure_ui() {
 	bg_panel = memnew(ColorRect);
 	bg_panel->set_name("_HybridProfilerPanel");
 	bg_panel->set_position(Vector2(12, 12));
-	bg_panel->set_size(Vector2(460, 146));
+	bg_panel->set_size(Vector2(540, 174));
 	bg_panel->set_color(Color(0.04f, 0.06f, 0.09f, 0.82f));
 	bg_panel->set_mouse_filter(Control::MOUSE_FILTER_IGNORE);
 	add_child(bg_panel);
@@ -37,9 +37,9 @@ void HybridProfilerOverlay::_ensure_ui() {
 	stats_label = memnew(Label);
 	stats_label->set_name("_HybridProfilerLabel");
 	stats_label->set_position(Vector2(12, 8));
-	stats_label->set_size(Vector2(436, 130));
+	stats_label->set_size(Vector2(516, 158));
 	stats_label->set_mouse_filter(Control::MOUSE_FILTER_IGNORE);
-	stats_label->set_text("Hybrid Engine 3.0 Profiler initializing...");
+	stats_label->set_text("Hybrid Engine 4.0 Profiler initializing...");
 	bg_panel->add_child(stats_label);
 	bg_panel->set_visible(overlay_visible);
 }
@@ -92,11 +92,25 @@ void HybridProfilerOverlay::_refresh_metrics_text() {
 			float ms = sample_history_ms[idx];
 			spark += (ms < 12.0f) ? "_" : ((ms < 17.5f) ? "-" : ((ms < 28.0f) ? "=" : "#"));
 		}
+		// T088: Query HybridBudgetTracker for subsystem budget status and alert highlighting.
+		String budget_line;
+		bool any_over_budget = false;
+		if (Engine::get_singleton() && Engine::get_singleton()->has_singleton("HybridBudgetTracker")) {
+			if (Object *tracker = Engine::get_singleton()->get_singleton_object("HybridBudgetTracker")) {
+				budget_line = "\n" + String(tracker->call(SNAME("get_overlay_summary")));
+				PackedStringArray exceeded = tracker->call(SNAME("get_exceeded_subsystems"));
+				any_over_budget = !exceeded.is_empty();
+			}
+		}
+		if (bg_panel) {
+			bg_panel->set_color(any_over_budget ? Color(0.24f, 0.05f, 0.05f, 0.88f) : Color(0.04f, 0.06f, 0.09f, 0.82f));
+		}
+
 		String txt = vformat(
-				"HYBRID 3.0 PROFILER | %s\nFPS: %.1f  (1%% Low: %.1f)  Frame: %.2f ms\nDraw Calls: %d  |  Primitives: %d\nVRAM: %.1f MB (Tex: %.1f MB)  |  RAM Free: %.0f MB\nFrame Graph: [%s]",
+				"HYBRID 4.0 PROFILER | %s\nFPS: %.1f  (1%% Low: %.1f)  Frame: %.2f ms\nDraw Calls: %d  |  Primitives: %d\nVRAM: %.1f MB (Tex: %.1f MB)  |  RAM Free: %.0f MB\nFrame Graph: [%s]%s",
 				gpu, current_fps, one_percent_low_fps, avg_frame_ms,
 				int64_t(last_draw_calls), int64_t(last_primitives),
-				last_vram_mb, last_tex_mb, last_ram_free_mb, spark);
+				last_vram_mb, last_tex_mb, last_ram_free_mb, spark, budget_line);
 		stats_label->set_text(txt);
 	}
 }
@@ -140,6 +154,11 @@ Dictionary HybridProfilerOverlay::get_metrics() const {
 	d["vram_mb"] = last_vram_mb;
 	d["texture_mem_mb"] = last_tex_mb;
 	d["ram_free_mb"] = last_ram_free_mb;
+	if (Engine::get_singleton() && Engine::get_singleton()->has_singleton("HybridBudgetTracker")) {
+		if (Object *tracker = Engine::get_singleton()->get_singleton_object("HybridBudgetTracker")) {
+			d["subsystem_budgets"] = tracker->call(SNAME("get_report"));
+		}
+	}
 	return d;
 }
 

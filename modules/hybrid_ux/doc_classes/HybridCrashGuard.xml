@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <class name="HybridCrashGuard" inherits="Object" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
 	<brief_description>
-		Managed crash report writer and periodic .hybrid_recovery/ autosave guard.
+		Managed crash report writer v2 with DbgHelp/.pdb stack traces, memory map, and .hybrid_recovery/ autosave guard.
 	</brief_description>
 	<description>
-		Dumps structured JSON crash reports and recovery snapshots into .hybrid_recovery/ without data loss.
+		Captures symbolic stack traces on Windows (via DbgHelp/.pdb when available), active scene path, last executed subsystem, and RAM/VRAM memory maps into structured JSON reports in .hybrid_recovery/.
 	</description>
 	<tutorials>
 	</tutorials>

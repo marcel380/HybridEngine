@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridNativeReloadWatcher" inherits="Object" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Development hot-reload watcher for GDExtension libraries, shaders, and scripts preserving active scene state.
+	</brief_description>
+	<description>
+		Monitors registered native extension and script paths for file changes, captures serializable scene state, triggers controlled reload, and restores node transforms and exported script properties.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

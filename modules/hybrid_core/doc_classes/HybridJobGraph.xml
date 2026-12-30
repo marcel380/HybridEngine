@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridJobGraph" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Lightweight DAG job scheduler built on WorkerThreadPool with microsecond task telemetry.
+	</brief_description>
+	<description>
+		Allows declaring work nodes and explicit dependencies, validates acyclicity, dispatches independent graph levels concurrently on [WorkerThreadPool], and records per-job execution times in microseconds.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

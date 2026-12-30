@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridAsyncPackReader" inherits="Object" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Asynchronous block-compressed pack reader/writer (Zstd with Deflate fallback) on WorkerThreadPool.
+	</brief_description>
+	<description>
+		Reads and decompresses block-compressed HYBP asset packs asynchronously with priority scheduling over [WorkerThreadPool] without stalling the main thread.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

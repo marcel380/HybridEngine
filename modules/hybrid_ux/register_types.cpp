@@ -7,6 +7,7 @@
 
 #include "register_types.h"
 
+#include "hybrid_playtest_tools.h"
 #include "hybrid_stability_bench.h"
 #include "hybrid_wizard_doctor.h"
 #include "hybrid_world_tools.h"
@@ -17,12 +18,17 @@
 #include "core/object/class_db.h"
 
 #ifdef TOOLS_ENABLED
+#include "editor/editor_interface.h"
 #include "editor/plugins/editor_plugin.h"
 #include "scene/gui/box_container.h"
 #include "scene/gui/dialogs.h"
 #include "scene/gui/item_list.h"
 #include "scene/gui/line_edit.h"
+#include "scene/main/viewport.h"
 #include "scene/scene_string_names.h"
+#ifndef _3D_DISABLED
+#include "scene/3d/camera_3d.h"
+#endif
 
 // #96: Universal Ctrl+K Command Palette & Tools->Hybrid Engine discrete editor plugin (preserves 100% default Godot look).
 class HybridUXEditorPlugin : public EditorPlugin {
@@ -53,19 +59,20 @@ private:
 	void _open_palette() {
 		if (!palette_dialog) {
 			palette_dialog = memnew(AcceptDialog);
-			palette_dialog->set_title("Hybrid Engine 3.0 — Command Palette (Ctrl+K)");
+			palette_dialog->set_title("Hybrid Engine 4.0 — Command Palette (Ctrl+K)");
 			palette_dialog->set_min_size(Size2i(520, 340));
 
 			VBoxContainer *vb = memnew(VBoxContainer);
 			palette_dialog->add_child(vb);
 
 			search_box = memnew(LineEdit);
-			search_box->set_placeholder("Search: add water, anime style, Hybrid Doctor, player prefab, menus...");
+			search_box->set_placeholder("Search: Play Here, water, anime style, Hybrid Doctor, player prefab, menus...");
 			search_box->connect(SceneStringName(text_changed), callable_mp(this, &HybridUXEditorPlugin::_populate_list));
 			vb->add_child(search_box);
 
 			results_list = memnew(ItemList);
 			results_list->set_v_size_flags(Control::SIZE_EXPAND_FILL);
+			results_list->connect(SNAME("item_activated"), callable_mp(this, &HybridUXEditorPlugin::_on_palette_item_activated));
 			vb->add_child(results_list);
 
 			add_child(palette_dialog);
@@ -78,6 +85,45 @@ private:
 		if (search_box) {
 			search_box->grab_focus();
 		}
+	}
+
+	void _on_palette_item_activated(int p_index) {
+		if (!results_list || p_index < 0 || p_index >= results_list->get_item_count()) {
+			return;
+		}
+		String label = results_list->get_item_text(p_index);
+		if (palette_dialog) {
+			palette_dialog->hide();
+		}
+		if (label.begins_with("Play Here")) {
+			_play_here_from_camera();
+		} else if (label.begins_with("Run Hybrid Doctor")) {
+			_run_doctor_popup();
+		}
+	}
+
+	// P041: Capture active 3D editor camera transform and launch current scene from here.
+	void _play_here_from_camera() {
+		EditorInterface *ei = EditorInterface::get_singleton();
+		if (!ei) {
+			return;
+		}
+		Transform3D cam_xf;
+		String scene_path;
+		if (Node *root = ei->get_edited_scene_root()) {
+			scene_path = root->get_scene_file_path();
+		}
+#ifndef _3D_DISABLED
+		if (SubViewport *vp3d = ei->get_editor_viewport_3d(0)) {
+			if (Camera3D *cam = vp3d->get_camera_3d()) {
+				cam_xf = cam->get_global_transform();
+			}
+		}
+#endif
+		if (HybridPlaytestSession *sess = HybridPlaytestSession::get_singleton()) {
+			sess->save_play_here_transform(cam_xf, scene_path);
+		}
+		ei->play_current_scene();
 	}
 
 	void _run_doctor_popup() {
@@ -96,6 +142,7 @@ public:
 	virtual String get_plugin_name() const override { return "HybridUXTools"; }
 
 	HybridUXEditorPlugin() {
+		all_commands.push_back("Play Here (Launch Scene from 3D Editor Camera)");
 		all_commands.push_back("Hybrid Quick Setup Wizard (Realistic / Anime Toon / Handheld 800p)");
 		all_commands.push_back("Run Hybrid Doctor (Project Audit & Auto-Fix)");
 		all_commands.push_back("Starter Kit: Add HybridWater3D Lake");
@@ -105,6 +152,7 @@ public:
 		all_commands.push_back("Sample Scene: Water / Terrain / Toon / Combat / Dialogue / Audio");
 		all_commands.push_back("Hot-Reload Tracked HybridDataTables");
 
+		add_tool_menu_item("Hybrid Engine: Play Here (From 3D Camera)", callable_mp(this, &HybridUXEditorPlugin::_play_here_from_camera));
 		add_tool_menu_item("Hybrid Engine: Command Palette (Ctrl+K)...", callable_mp(this, &HybridUXEditorPlugin::_open_palette));
 		add_tool_menu_item("Hybrid Engine: Run Hybrid Doctor...", callable_mp(this, &HybridUXEditorPlugin::_run_doctor_popup));
 	}
@@ -114,6 +162,7 @@ public:
 static HybridCrashGuard *hybrid_crash_guard_singleton = nullptr;
 static HybridHotReloader *hybrid_hot_reloader_singleton = nullptr;
 static HybridPlatformServices *hybrid_platform_singleton = nullptr;
+static HybridPlaytestSession *hybrid_playtest_session_singleton = nullptr;
 
 static void _register_ux_project_settings() {
 	GLOBAL_DEF("hybrid_engine/ux/guided_inspector_mode", true);
@@ -130,6 +179,10 @@ void initialize_hybrid_ux_module(ModuleInitializationLevel p_level) {
 		GDREGISTER_CLASS(HybridHotReloader);
 		GDREGISTER_CLASS(HybridDebugConsole);
 		GDREGISTER_CLASS(HybridPlatformServices);
+		GDREGISTER_CLASS(HybridPlaytestSession);
+		GDREGISTER_CLASS(HybridBugReporter);
+		GDREGISTER_CLASS(HybridChunkDebugOverlay);
+		GDREGISTER_CLASS(HybridInputMacro);
 #ifndef _3D_DISABLED
 		GDREGISTER_CLASS(HybridScatterTool);
 		GDREGISTER_CLASS(HybridFreeCam);
@@ -146,6 +199,9 @@ void initialize_hybrid_ux_module(ModuleInitializationLevel p_level) {
 
 		hybrid_platform_singleton = memnew(HybridPlatformServices);
 		Engine::get_singleton()->add_singleton(Engine::Singleton("HybridPlatformServices", hybrid_platform_singleton));
+
+		hybrid_playtest_session_singleton = memnew(HybridPlaytestSession);
+		Engine::get_singleton()->add_singleton(Engine::Singleton("HybridPlaytestSession", hybrid_playtest_session_singleton));
 	}
 #ifdef TOOLS_ENABLED
 	if (p_level == MODULE_INITIALIZATION_LEVEL_EDITOR) {
@@ -157,6 +213,11 @@ void initialize_hybrid_ux_module(ModuleInitializationLevel p_level) {
 void uninitialize_hybrid_ux_module(ModuleInitializationLevel p_level) {
 	if (p_level != MODULE_INITIALIZATION_LEVEL_SCENE) {
 		return;
+	}
+	if (hybrid_playtest_session_singleton) {
+		Engine::get_singleton()->remove_singleton("HybridPlaytestSession");
+		memdelete(hybrid_playtest_session_singleton);
+		hybrid_playtest_session_singleton = nullptr;
 	}
 	if (hybrid_platform_singleton) {
 		Engine::get_singleton()->remove_singleton("HybridPlatformServices");

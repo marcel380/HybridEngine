@@ -11,7 +11,7 @@
 #include "core/variant/dictionary.h"
 #include "scene/main/node.h"
 
-// #86: Managed Crash Report Dump & Periodic 5-min Recovery Autosave into .hybrid_recovery/.
+// #86 + T090: Managed Crash Report Dump v2 (DbgHelp/.pdb stack trace, active scene, memory map, last subsystem) & Recovery Autosave into .hybrid_recovery/.
 class HybridCrashGuard : public Object {
 	GDCLASS(HybridCrashGuard, Object);
 
@@ -20,6 +20,8 @@ private:
 	String recovery_dir = "user://.hybrid_recovery";
 	float autosave_interval_sec = 300.0f;
 	String last_report_path;
+	String active_scene_path;
+	StringName last_subsystem = StringName("core");
 
 protected:
 	static void _bind_methods();
@@ -32,6 +34,15 @@ public:
 
 	void set_autosave_interval_sec(float p_sec) { autosave_interval_sec = MAX(10.0f, p_sec); }
 	float get_autosave_interval_sec() const { return autosave_interval_sec; }
+
+	void set_active_scene_path(const String &p_path) { active_scene_path = p_path; }
+	String get_active_scene_path() const { return active_scene_path; }
+
+	void set_last_subsystem(const StringName &p_subsystem) { last_subsystem = p_subsystem; }
+	StringName get_last_subsystem() const { return last_subsystem; }
+
+	PackedStringArray capture_stack_trace(int p_max_frames = 32) const;
+	Dictionary build_memory_map() const;
 
 	String save_recovery_snapshot(const String &p_scene_path, const Dictionary &p_state = Dictionary());
 	String write_crash_report(const String &p_error_message, const Dictionary &p_context = Dictionary());

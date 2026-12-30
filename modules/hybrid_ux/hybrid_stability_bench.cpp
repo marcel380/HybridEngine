@@ -12,10 +12,36 @@
 #include "core/io/file_access.h"
 #include "core/io/json.h"
 #include "core/object/class_db.h"
+#include "core/os/memory.h"
 #include "core/os/os.h"
 #include "core/os/time.h"
+#include "scene/main/scene_tree.h"
+#include "servers/rendering/rendering_server.h"
 
 #include <algorithm>
+
+#ifdef WINDOWS_ENABLED
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#ifdef DEBUG_ENABLED
+#include <dbghelp.h>
+#endif
+#undef FAILED
+#undef ERROR
+#undef MIN
+#undef MAX
+#undef near
+#undef far
+#undef GetObject
+#undef MessageBox
+#undef DrawText
+#undef CreateDialog
+#endif
 
 // ======================== HybridCrashGuard (#86) ========================
 
@@ -52,17 +78,93 @@ String HybridCrashGuard::save_recovery_snapshot(const String &p_scene_path, cons
 	return out_path;
 }
 
+PackedStringArray HybridCrashGuard::capture_stack_trace(int p_max_frames) const {
+	PackedStringArray frames;
+	int max_f = CLAMP(p_max_frames, 1, 62);
+#ifdef WINDOWS_ENABLED
+	void *stack[64] = {};
+	USHORT captured = CaptureStackBackTrace(1, USHORT(max_f), stack, nullptr);
+#ifdef DEBUG_ENABLED
+	HANDLE proc = GetCurrentProcess();
+	static bool sym_inited = false;
+	if (!sym_inited) {
+		SymSetOptions(SYMOPT_UNDNAME | SYMOPT_DEFERRED_LOADS | SYMOPT_LOAD_LINES);
+		sym_inited = (SymInitialize(proc, nullptr, TRUE) == TRUE);
+	}
+	uint8_t sym_buf[sizeof(SYMBOL_INFO) + 256] = {};
+	PSYMBOL_INFO sym = reinterpret_cast<PSYMBOL_INFO>(sym_buf);
+	sym->SizeOfStruct = sizeof(SYMBOL_INFO);
+	sym->MaxNameLen = 255;
+
+	IMAGEHLP_LINE64 line_info = {};
+	line_info.SizeOfStruct = sizeof(IMAGEHLP_LINE64);
+
+	for (USHORT i = 0; i < captured; i++) {
+		DWORD64 addr = DWORD64(stack[i]);
+		DWORD64 disp = 0;
+		DWORD line_disp = 0;
+		if (sym_inited && SymFromAddr(proc, addr, &disp, sym)) {
+			String fn_name = String::utf8(sym->Name);
+			if (SymGetLineFromAddr64(proc, addr, &line_disp, &line_info) && line_info.FileName) {
+				frames.push_back(vformat("#%d %s (+0x%x) [%s:%d]", int(i), fn_name, uint64_t(disp), String::utf8(line_info.FileName), int(line_info.LineNumber)));
+			} else {
+				frames.push_back(vformat("#%d %s (+0x%x) [0x%x]", int(i), fn_name, uint64_t(disp), uint64_t(addr)));
+			}
+		} else {
+			frames.push_back(vformat("#%d 0x%x", int(i), uint64_t(addr)));
+		}
+	}
+#else
+	for (USHORT i = 0; i < captured; i++) {
+		frames.push_back(vformat("#%d 0x%x", int(i), uint64_t(uintptr_t(stack[i]))));
+	}
+#endif
+#else
+	(void)max_f;
+	frames.push_back("#0 <stack trace unavailable on this platform>");
+#endif
+	return frames;
+}
+
+Dictionary HybridCrashGuard::build_memory_map() const {
+	Dictionary mem;
+	mem["static_mem_bytes"] = int64_t(Memory::get_mem_usage());
+	mem["static_mem_peak_bytes"] = int64_t(Memory::get_mem_max_usage());
+	if (OS::get_singleton()) {
+		// Windows Godot 4.8 exposes "physical" and "free" (never "available").
+		Dictionary os_mem = OS::get_singleton()->get_memory_info();
+		mem["ram_physical_mb"] = double(int64_t(os_mem.get("physical", int64_t(0)))) / (1024.0 * 1024.0);
+		mem["ram_free_mb"] = double(int64_t(os_mem.get("free", int64_t(0)))) / (1024.0 * 1024.0);
+	}
+	if (RenderingServer *rs = RenderingServer::get_singleton()) {
+		mem["vram_used_mb"] = double(rs->get_rendering_info(RSE::RENDERING_INFO_VIDEO_MEM_USED)) / (1024.0 * 1024.0);
+		mem["texture_mem_mb"] = double(rs->get_rendering_info(RSE::RENDERING_INFO_TEXTURE_MEM_USED)) / (1024.0 * 1024.0);
+		mem["buffer_mem_mb"] = double(rs->get_rendering_info(RSE::RENDERING_INFO_BUFFER_MEM_USED)) / (1024.0 * 1024.0);
+	}
+	return mem;
+}
+
 String HybridCrashGuard::write_crash_report(const String &p_error_message, const Dictionary &p_context) {
 	String abs_dir = ProjectSettings::get_singleton() ? ProjectSettings::get_singleton()->globalize_path(recovery_dir) : recovery_dir;
 	DirAccess::make_dir_recursive_absolute(abs_dir);
 	int64_t ts = Time::get_singleton() ? int64_t(Time::get_singleton()->get_unix_time_from_system()) : int64_t(0);
 	String out_path = abs_dir.path_join(vformat("crash_report_%d.json", ts));
 
+	String scene_path = active_scene_path;
+	if (scene_path.is_empty() && SceneTree::get_singleton() && SceneTree::get_singleton()->get_current_scene()) {
+		scene_path = SceneTree::get_singleton()->get_current_scene()->get_scene_file_path();
+	}
+
 	Dictionary doc;
-	doc["type"] = "crash_report";
+	doc["type"] = "crash_report_v2";
+	doc["engine_version"] = "4.0.0";
 	doc["timestamp"] = ts;
 	doc["error"] = p_error_message;
 	doc["os"] = OS::get_singleton() ? OS::get_singleton()->get_name() : String("Unknown");
+	doc["active_scene"] = scene_path;
+	doc["last_subsystem"] = String(last_subsystem);
+	doc["memory_map"] = build_memory_map();
+	doc["stack_trace"] = capture_stack_trace(32);
 	doc["context"] = p_context;
 
 	Ref<FileAccess> f = FileAccess::open(out_path, FileAccess::WRITE);
@@ -98,6 +200,12 @@ void HybridCrashGuard::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_recovery_dir"), &HybridCrashGuard::get_recovery_dir);
 	ClassDB::bind_method(D_METHOD("set_autosave_interval_sec", "seconds"), &HybridCrashGuard::set_autosave_interval_sec);
 	ClassDB::bind_method(D_METHOD("get_autosave_interval_sec"), &HybridCrashGuard::get_autosave_interval_sec);
+	ClassDB::bind_method(D_METHOD("set_active_scene_path", "scene_path"), &HybridCrashGuard::set_active_scene_path);
+	ClassDB::bind_method(D_METHOD("get_active_scene_path"), &HybridCrashGuard::get_active_scene_path);
+	ClassDB::bind_method(D_METHOD("set_last_subsystem", "subsystem"), &HybridCrashGuard::set_last_subsystem);
+	ClassDB::bind_method(D_METHOD("get_last_subsystem"), &HybridCrashGuard::get_last_subsystem);
+	ClassDB::bind_method(D_METHOD("capture_stack_trace", "max_frames"), &HybridCrashGuard::capture_stack_trace, DEFVAL(32));
+	ClassDB::bind_method(D_METHOD("build_memory_map"), &HybridCrashGuard::build_memory_map);
 	ClassDB::bind_method(D_METHOD("save_recovery_snapshot", "scene_path", "state"), &HybridCrashGuard::save_recovery_snapshot, DEFVAL(Dictionary()));
 	ClassDB::bind_method(D_METHOD("write_crash_report", "error_message", "context"), &HybridCrashGuard::write_crash_report, DEFVAL(Dictionary()));
 	ClassDB::bind_method(D_METHOD("list_recovery_files"), &HybridCrashGuard::list_recovery_files);

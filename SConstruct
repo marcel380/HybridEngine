@@ -216,6 +216,7 @@ opts.Add(
         "profiler", "Specify the profiler to use", "none", ["none", "tracy", "perfetto", "instruments"], ignorecase=2
     )
 )
+opts.Add(BoolVariable("tracy", "Enable Hybrid Engine Tracy profiler integration (zero-cost when disabled)", False))
 opts.Add(("profiler_path", "Path to the Profiler framework.", ""))
 opts.Add(
     BoolVariable(
@@ -512,6 +513,15 @@ env.modules_detected = modules_detected
 
 # Update the environment again after all the module options are added.
 opts.Update(env, {**ARGUMENTS, **env.Dictionary()})
+if env["tracy"]:
+    env.Append(CPPDEFINES=["HYBRID_TRACY_ENABLED"])
+    if env["profiler"] == "none":
+        import os as _hybrid_os
+
+        if env["profiler_path"] or _hybrid_os.path.isdir("thirdparty/tracy"):
+            env["profiler"] = "tracy"
+            if not env["profiler_path"]:
+                env["profiler_path"] = "thirdparty/tracy"
 Help(opts.GenerateHelpText(env))
 
 

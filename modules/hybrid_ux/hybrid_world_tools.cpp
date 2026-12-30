@@ -7,6 +7,9 @@
 
 #include "hybrid_world_tools.h"
 
+#include "hybrid_playtest_tools.h"
+
+#include "core/config/engine.h"
 #include "core/math/math_funcs.h"
 #include "core/object/class_db.h"
 #include "scene/main/scene_tree.h"
@@ -235,10 +238,181 @@ void HybridHotReloader::_bind_methods() {
 	ADD_SIGNAL(MethodInfo("hot_reload_completed", PropertyInfo(Variant::INT, "reloaded_count")));
 }
 
-// ======================== HybridDebugConsole (#101) ========================
+// ======================== HybridDebugConsole (#101 + P043, P044, P049) ========================
 
 HybridDebugConsole::HybridDebugConsole() {
 	set_layer(110);
+}
+
+void HybridDebugConsole::set_time_scale(double p_scale) {
+	current_time_scale = CLAMP(p_scale, 0.01, 8.0);
+	if (Engine::get_singleton()) {
+		Engine::get_singleton()->set_time_scale(current_time_scale);
+	}
+	emit_signal(SNAME("time_scale_changed"), current_time_scale);
+}
+
+int HybridDebugConsole::step_single_frame() {
+	frame_step_count++;
+	if (SceneTree *st = SceneTree::get_singleton()) {
+		st->set_pause(true);
+	}
+	emit_signal(SNAME("frame_stepped"), frame_step_count);
+	return frame_step_count;
+}
+
+void HybridDebugConsole::register_teleport_marker(const StringName &p_id, const Vector3 &p_world_pos, const String &p_biome) {
+	ERR_FAIL_COND(p_id == StringName());
+	TeleportMarker m;
+	m.world_pos = p_world_pos;
+	m.biome = p_biome;
+	teleport_markers[p_id] = m;
+}
+
+void HybridDebugConsole::unregister_teleport_marker(const StringName &p_id) {
+	teleport_markers.erase(p_id);
+}
+
+Dictionary HybridDebugConsole::get_teleport_markers() const {
+	Dictionary out;
+	for (const KeyValue<StringName, TeleportMarker> &kv : teleport_markers) {
+		Dictionary d;
+		d["world_pos"] = kv.value.world_pos;
+		d["biome"] = kv.value.biome;
+		out[String(kv.key)] = d;
+	}
+	return out;
+}
+
+Dictionary HybridDebugConsole::teleport_to_world_pos(const Vector3 &p_world_pos, const Dictionary &p_context) {
+	Dictionary out;
+	Vector3 local_dest = p_world_pos;
+	bool origin_coordinated = false;
+	bool streamer_coordinated = false;
+
+	Object *origin = p_context.has("floating_origin") ? p_context["floating_origin"].get_validated_object() : nullptr;
+	if (origin && origin->has_method(SNAME("world_to_local_origin"))) {
+		local_dest = Vector3(origin->call(SNAME("world_to_local_origin"), p_world_pos));
+		origin_coordinated = true;
+	}
+
+#ifndef _3D_DISABLED
+	if (p_context.has("player")) {
+		if (Node3D *pl = Object::cast_to<Node3D>(p_context["player"].get_validated_object())) {
+			if (pl->is_inside_tree()) {
+				pl->set_global_position(local_dest);
+			} else {
+				pl->set_position(local_dest);
+			}
+		}
+	}
+#endif
+
+	if (origin && origin->has_method(SNAME("force_recenter"))) {
+		origin->call(SNAME("force_recenter"));
+		origin_coordinated = true;
+	}
+	if (p_context.has("world_streamer")) {
+		if (Object *ws = p_context["world_streamer"].get_validated_object()) {
+			if (ws->has_method(SNAME("update_streaming_now"))) {
+				ws->call(SNAME("update_streaming_now"));
+				streamer_coordinated = true;
+			}
+		}
+	}
+
+	out["ok"] = true;
+	out["world_pos"] = p_world_pos;
+	out["position"] = local_dest;
+	out["floating_origin_synced"] = origin_coordinated;
+	out["world_streamer_synced"] = streamer_coordinated;
+	out["message"] = vformat("Teleported to (%.1f, %.1f, %.1f)", p_world_pos.x, p_world_pos.y, p_world_pos.z);
+	return out;
+}
+
+Dictionary HybridDebugConsole::teleport_to_marker(const StringName &p_id, const Dictionary &p_context) {
+	const TeleportMarker *m = teleport_markers.getptr(p_id);
+	if (!m) {
+		Dictionary err;
+		err["ok"] = false;
+		err["message"] = "Unknown teleport marker: " + String(p_id);
+		return err;
+	}
+	Dictionary res = teleport_to_world_pos(m->world_pos, p_context);
+	res["marker"] = String(p_id);
+	res["biome"] = m->biome;
+	return res;
+}
+
+void HybridDebugConsole::set_safe_checkpoint(const Vector3 &p_pos, const Vector3 &p_rot) {
+	safe_checkpoint_pos = p_pos;
+	safe_checkpoint_rot = p_rot;
+	has_safe_checkpoint = true;
+}
+
+Dictionary HybridDebugConsole::get_safe_checkpoint() const {
+	Dictionary d;
+	d["valid"] = has_safe_checkpoint;
+	d["position"] = safe_checkpoint_pos;
+	d["rotation"] = safe_checkpoint_rot;
+	return d;
+}
+
+void HybridDebugConsole::register_resettable_zone(const StringName &p_zone_id, const Callable &p_reset_callback) {
+	ERR_FAIL_COND(p_zone_id == StringName());
+	zone_reset_callbacks[p_zone_id] = p_reset_callback;
+}
+
+Dictionary HybridDebugConsole::reset_active_zone(const Dictionary &p_context) {
+	Dictionary out;
+	int reset_entities = 0;
+
+#ifndef _3D_DISABLED
+	if (has_safe_checkpoint && p_context.has("player")) {
+		if (Node3D *pl = Object::cast_to<Node3D>(p_context["player"].get_validated_object())) {
+			Transform3D xf(Basis::from_euler(safe_checkpoint_rot), safe_checkpoint_pos);
+			if (pl->is_inside_tree()) {
+				pl->set_global_transform(xf);
+			} else {
+				pl->set_transform(xf);
+			}
+		}
+	}
+#endif
+
+	if (p_context.has("entities")) {
+		Array ents = p_context["entities"];
+		for (int i = 0; i < ents.size(); i++) {
+			Object *obj = ents[i].get_validated_object();
+			if (!obj) {
+				continue;
+			}
+			if (obj->has_method(SNAME("reset_state"))) {
+				obj->call(SNAME("reset_state"));
+				reset_entities++;
+			} else if (obj->has_method(SNAME("reset_trigger"))) {
+				obj->call(SNAME("reset_trigger"));
+				reset_entities++;
+			}
+		}
+	}
+
+	bool callback_invoked = false;
+	if (const Callable *cb = zone_reset_callbacks.getptr(active_zone_id)) {
+		if (cb->is_valid()) {
+			cb->call(active_zone_id);
+			callback_invoked = true;
+		}
+	}
+
+	out["ok"] = true;
+	out["zone_id"] = String(active_zone_id);
+	out["checkpoint"] = safe_checkpoint_pos;
+	out["reset_entities"] = reset_entities;
+	out["callback_invoked"] = callback_invoked;
+	out["message"] = vformat("Zone '%s' reset cleanly.", String(active_zone_id));
+	emit_signal(SNAME("zone_reset"), active_zone_id, safe_checkpoint_pos);
+	return out;
 }
 
 Dictionary HybridDebugConsole::execute_command(const String &p_command_line, const Dictionary &p_context) {
@@ -249,6 +423,7 @@ Dictionary HybridDebugConsole::execute_command(const String &p_command_line, con
 		return out;
 	}
 	command_log.push_back(trimmed);
+	HybridBugReporter::push_log_line("[Console] " + trimmed);
 	Vector<String> parts = trimmed.split(" ", false);
 	String cmd = parts[0].to_lower();
 
@@ -259,16 +434,42 @@ Dictionary HybridDebugConsole::execute_command(const String &p_command_line, con
 		out["message"] = god_mode ? "God mode ENABLED" : "God mode DISABLED";
 	} else if (cmd == "tp" && parts.size() >= 4) {
 		Vector3 dest(parts[1].to_float(), parts[2].to_float(), parts[3].to_float());
-#ifndef _3D_DISABLED
-		if (p_context.has("player")) {
-			if (Node3D *pl = Object::cast_to<Node3D>(p_context["player"].get_validated_object())) {
-				pl->set_global_position(dest);
-			}
-		}
-#endif
+		out = teleport_to_world_pos(dest, p_context);
+	} else if (cmd == "tp_marker" && parts.size() >= 2) {
+		out = teleport_to_marker(StringName(parts[1]), p_context);
+	} else if (cmd == "markers") {
 		out["ok"] = true;
-		out["position"] = dest;
-		out["message"] = vformat("Teleported to (%.1f, %.1f, %.1f)", dest.x, dest.y, dest.z);
+		out["markers"] = get_teleport_markers();
+		out["message"] = vformat("%d teleport markers registered", int(teleport_markers.size()));
+	} else if (cmd == "timescale" && parts.size() >= 2) {
+		double sc = double(parts[1].to_float());
+		set_time_scale(sc);
+		out["ok"] = true;
+		out["time_scale"] = current_time_scale;
+		out["message"] = vformat("Time scale set to %.2fx", current_time_scale);
+	} else if (cmd == "step") {
+		int n = step_single_frame();
+		out["ok"] = true;
+		out["step_count"] = n;
+		out["message"] = vformat("Stepped frame #%d", n);
+	} else if (cmd == "reset_zone") {
+		out = reset_active_zone(p_context);
+	} else if (cmd == "res" && parts.size() >= 2) {
+		if (HybridPlaytestSession *sess = HybridPlaytestSession::get_singleton()) {
+			out = sess->apply_resolution_preset(parts[1]);
+		}
+	} else if (cmd == "budget" && parts.size() >= 2) {
+		if (HybridPlaytestSession *sess = HybridPlaytestSession::get_singleton()) {
+			int fps = parts[1].to_int();
+			float sc = (parts.size() >= 3) ? float(parts[2].to_float()) : 1.0f;
+			double vram = (parts.size() >= 4) ? double(parts[3].to_float()) : 4096.0;
+			out = sess->apply_hardware_budget(fps, sc, vram);
+			out["ok"] = true;
+		}
+	} else if (cmd == "bug") {
+		String summary = trimmed.length() > 4 ? trimmed.substr(4) : String("Console bug report");
+		Node *pl = p_context.has("player") ? Object::cast_to<Node>(p_context["player"].get_validated_object()) : nullptr;
+		out = HybridBugReporter::create_bug_report(summary, pl, Node::get_viewport(), p_context);
 	} else if (cmd == "time" && parts.size() >= 2) {
 		float h = Math::fposmod(float(parts[1].to_float()), 24.0f);
 		if (p_context.has("sky_weather")) {
@@ -300,8 +501,26 @@ Dictionary HybridDebugConsole::execute_command(const String &p_command_line, con
 
 void HybridDebugConsole::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("is_god_mode"), &HybridDebugConsole::is_god_mode);
+	ClassDB::bind_method(D_METHOD("set_time_scale", "scale"), &HybridDebugConsole::set_time_scale);
+	ClassDB::bind_method(D_METHOD("get_time_scale"), &HybridDebugConsole::get_time_scale);
+	ClassDB::bind_method(D_METHOD("step_single_frame"), &HybridDebugConsole::step_single_frame);
+	ClassDB::bind_method(D_METHOD("get_frame_step_count"), &HybridDebugConsole::get_frame_step_count);
+	ClassDB::bind_method(D_METHOD("register_teleport_marker", "id", "world_pos", "biome"), &HybridDebugConsole::register_teleport_marker, DEFVAL(String()));
+	ClassDB::bind_method(D_METHOD("unregister_teleport_marker", "id"), &HybridDebugConsole::unregister_teleport_marker);
+	ClassDB::bind_method(D_METHOD("get_teleport_markers"), &HybridDebugConsole::get_teleport_markers);
+	ClassDB::bind_method(D_METHOD("teleport_to_world_pos", "world_pos", "context"), &HybridDebugConsole::teleport_to_world_pos, DEFVAL(Dictionary()));
+	ClassDB::bind_method(D_METHOD("teleport_to_marker", "id", "context"), &HybridDebugConsole::teleport_to_marker, DEFVAL(Dictionary()));
+	ClassDB::bind_method(D_METHOD("set_safe_checkpoint", "pos", "rot"), &HybridDebugConsole::set_safe_checkpoint, DEFVAL(Vector3()));
+	ClassDB::bind_method(D_METHOD("get_safe_checkpoint"), &HybridDebugConsole::get_safe_checkpoint);
+	ClassDB::bind_method(D_METHOD("register_resettable_zone", "zone_id", "reset_callback"), &HybridDebugConsole::register_resettable_zone);
+	ClassDB::bind_method(D_METHOD("set_active_zone_id", "zone_id"), &HybridDebugConsole::set_active_zone_id);
+	ClassDB::bind_method(D_METHOD("get_active_zone_id"), &HybridDebugConsole::get_active_zone_id);
+	ClassDB::bind_method(D_METHOD("reset_active_zone", "context"), &HybridDebugConsole::reset_active_zone, DEFVAL(Dictionary()));
 	ClassDB::bind_method(D_METHOD("execute_command", "command_line", "context"), &HybridDebugConsole::execute_command, DEFVAL(Dictionary()));
 	ClassDB::bind_method(D_METHOD("get_command_log"), &HybridDebugConsole::get_command_log);
 
 	ADD_SIGNAL(MethodInfo("command_executed", PropertyInfo(Variant::STRING, "command"), PropertyInfo(Variant::DICTIONARY, "result")));
+	ADD_SIGNAL(MethodInfo("time_scale_changed", PropertyInfo(Variant::FLOAT, "time_scale")));
+	ADD_SIGNAL(MethodInfo("frame_stepped", PropertyInfo(Variant::INT, "step_count")));
+	ADD_SIGNAL(MethodInfo("zone_reset", PropertyInfo(Variant::STRING_NAME, "zone_id"), PropertyInfo(Variant::VECTOR3, "checkpoint")));
 }

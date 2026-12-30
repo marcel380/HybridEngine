@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridChunkDebugOverlay" inherits="CanvasLayer" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Live chunk streaming grid overlay coloring loaded, prefetch, unloading, and hibernated chunks.
+	</brief_description>
+	<description>
+		Displays a discrete toggleable HUD grid connected to [HybridWorldStreamer3D] to visualize chunk streaming states in real time during playtesting.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

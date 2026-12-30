@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridBugReporter" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		One-click playtest bug reporter packaging screenshots, logs, telemetry, and state into a ZIP archive.
+	</brief_description>
+	<description>
+		Creates self-contained ZIP bundles in user://bug_reports/ containing the current PNG screenshot, player position/rotation, last 200 log entries, FPS/VRAM/RAM metrics, and custom JSON state.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

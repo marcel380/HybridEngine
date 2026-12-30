@@ -8,8 +8,10 @@
 #pragma once
 
 #include "core/object/object.h"
+#include "core/templates/hash_map.h"
 #include "core/templates/local_vector.h"
 #include "core/variant/binder_common.h"
+#include "core/variant/callable.h"
 #include "core/variant/dictionary.h"
 #include "scene/main/canvas_layer.h"
 #include "scene/main/node.h"
@@ -143,12 +145,25 @@ public:
 	~HybridHotReloader();
 };
 
-// #101: Developer Debug Console (tp, time, weather, god, give, debug overlays).
+// #101 + P043 (Time Scale/Step) + P044 (Teleport Map) + P049 (Instant Zone Reset): Developer Debug Console.
 class HybridDebugConsole : public CanvasLayer {
 	GDCLASS(HybridDebugConsole, CanvasLayer);
 
 private:
+	struct TeleportMarker {
+		Vector3 world_pos;
+		String biome;
+	};
+
 	bool god_mode = false;
+	double current_time_scale = 1.0;
+	int frame_step_count = 0;
+	Vector3 safe_checkpoint_pos;
+	Vector3 safe_checkpoint_rot;
+	bool has_safe_checkpoint = false;
+	StringName active_zone_id = StringName("default");
+	HashMap<StringName, TeleportMarker> teleport_markers;
+	HashMap<StringName, Callable> zone_reset_callbacks;
 	PackedStringArray command_log;
 
 protected:
@@ -156,6 +171,28 @@ protected:
 
 public:
 	bool is_god_mode() const { return god_mode; }
+
+	// P043: Time scale presets (0.1x, 0.25x, 0.5x, 1x, 2x) and frame-by-frame stepping.
+	void set_time_scale(double p_scale);
+	double get_time_scale() const { return current_time_scale; }
+	int step_single_frame();
+	int get_frame_step_count() const { return frame_step_count; }
+
+	// P044: Teleport Map coordinating HybridFloatingOrigin3D + HybridWorldStreamer3D.
+	void register_teleport_marker(const StringName &p_id, const Vector3 &p_world_pos, const String &p_biome = String());
+	void unregister_teleport_marker(const StringName &p_id);
+	Dictionary get_teleport_markers() const;
+	Dictionary teleport_to_world_pos(const Vector3 &p_world_pos, const Dictionary &p_context = Dictionary());
+	Dictionary teleport_to_marker(const StringName &p_id, const Dictionary &p_context = Dictionary());
+
+	// P049: Instant Zone / Encounter Reset without returning to main menu.
+	void set_safe_checkpoint(const Vector3 &p_pos, const Vector3 &p_rot = Vector3());
+	Dictionary get_safe_checkpoint() const;
+	void register_resettable_zone(const StringName &p_zone_id, const Callable &p_reset_callback);
+	void set_active_zone_id(const StringName &p_zone_id) { active_zone_id = p_zone_id; }
+	StringName get_active_zone_id() const { return active_zone_id; }
+	Dictionary reset_active_zone(const Dictionary &p_context = Dictionary());
+
 	Dictionary execute_command(const String &p_command_line, const Dictionary &p_context = Dictionary());
 	PackedStringArray get_command_log() const { return command_log; }
 

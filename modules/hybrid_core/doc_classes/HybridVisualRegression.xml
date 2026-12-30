@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridVisualRegression" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Deterministic visual regression utility computing real SSIM, PSNR, and pixel saturation metrics.
+	</brief_description>
+	<description>
+		Compares rendered Vulkan frames or image files against golden reference images using windowed SSIM, PSNR in dB, and black/saturated pixel percentages to produce deterministic PASS/FAIL CI results.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

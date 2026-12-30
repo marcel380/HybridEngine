@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridFrameArena" inherits="Object" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Double/triple-buffered linear per-frame arena allocator for zero-malloc hot paths.
+	</brief_description>
+	<description>
+		Provides a preallocated linear ring-buffer arena that resets each frame without calling malloc or free, eliminating heap fragmentation in Hybrid Engine hot paths and reporting utilization to [HybridMemoryBudget].
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

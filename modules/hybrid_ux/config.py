@@ -19,6 +19,10 @@ def get_doc_classes():
         "HybridFlowTrigger3D",
         "HybridDebugConsole",
         "HybridPlatformServices",
+        "HybridPlaytestSession",
+        "HybridBugReporter",
+        "HybridChunkDebugOverlay",
+        "HybridInputMacro",
     ]
 
 

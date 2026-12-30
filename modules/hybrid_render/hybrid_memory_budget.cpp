@@ -7,6 +7,7 @@
 
 #include "hybrid_memory_budget.h"
 
+#include "core/config/engine.h"
 #include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
 #include "core/os/os.h"
@@ -87,6 +88,17 @@ Dictionary HybridMemoryBudget::get_memory_report() const {
 	report["vram_over_warning"] = vram_mb >= vram_warning_mb;
 	report["vram_over_critical"] = vram_mb >= vram_critical_mb;
 	report["ram_low"] = (ram_physical_mb > 0.0 && ram_free_mb < min_free_ram_mb);
+
+	// T081: Expose HybridFrameArena telemetry when HybridCore module is active.
+	if (Engine::get_singleton() && Engine::get_singleton()->has_singleton("HybridFrameArena")) {
+		if (Object *arena = Engine::get_singleton()->get_singleton_object("HybridFrameArena")) {
+			Dictionary astats = arena->call(SNAME("get_stats"));
+			report["frame_arena_used_mb"] = double(int64_t(astats.get("used_bytes", int64_t(0)))) / (1024.0 * 1024.0);
+			report["frame_arena_peak_mb"] = double(int64_t(astats.get("peak_used_bytes", int64_t(0)))) / (1024.0 * 1024.0);
+			report["frame_arena_capacity_mb"] = double(int64_t(astats.get("capacity_bytes", int64_t(0)))) / (1024.0 * 1024.0);
+			report["frame_arena_allocs"] = int64_t(astats.get("frame_allocations", int64_t(0)));
+		}
+	}
 	return report;
 }
 
