@@ -23,11 +23,13 @@
 
 namespace {
 
-// 4-wave Gerstner parameters shared identically between CPU buoyancy and GPU vertex shader.
-constexpr float WAVE_ANGLE_OFFSETS[4] = { 0.0f, 0.42f, -0.54f, 1.02f };
-constexpr float WAVE_AMP_WEIGHTS[4] = { 0.46f, 0.27f, 0.17f, 0.10f };
-constexpr float WAVE_FREQ_MULTS[4] = { 1.00f, 1.62f, 2.38f, 3.45f };
-constexpr float WAVE_SPEED_MULTS[4] = { 1.00f, 1.24f, 1.48f, 1.82f };
+// 8-wave organic Gerstner spectrum (irrational ratios + wide directional spread)
+// shared 1:1 between CPU buoyancy and GPU vertex shader so water never looks grid-like.
+constexpr int GERSTNER_WAVE_COUNT = 8;
+constexpr float WAVE_ANGLE_OFFSETS[GERSTNER_WAVE_COUNT] = { 0.0f, 0.37f, -0.49f, 0.91f, -1.12f, 0.19f, -0.78f, 1.48f };
+constexpr float WAVE_AMP_WEIGHTS[GERSTNER_WAVE_COUNT] = { 0.30f, 0.21f, 0.15f, 0.11f, 0.085f, 0.065f, 0.045f, 0.035f };
+constexpr float WAVE_FREQ_MULTS[GERSTNER_WAVE_COUNT] = { 0.88f, 1.29f, 1.78f, 2.41f, 3.17f, 4.23f, 5.61f, 7.39f };
+constexpr float WAVE_SPEED_MULTS[GERSTNER_WAVE_COUNT] = { 0.95f, 1.12f, 1.28f, 1.45f, 1.62f, 1.84f, 2.08f, 2.35f };
 
 // Built-in Forward+ / Vulkan / D3D12 physically inspired water shader:
 // - 4-wave Gerstner vertex displacement + analytical tangents/normals
@@ -118,35 +120,35 @@ float caustics_pattern(vec2 xz, float t) {
 void vertex() {
 	vec3 world_base = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec2 wdir = length(u_wind_dir) > 0.001 ? normalize(u_wind_dir) : vec2(1.0, 0.0);
-	float wind_factor = clamp(0.25 + u_wind_speed * 0.125, 0.15, 3.5);
-	float base_amp = u_wave_height * clamp(0.25 + u_wind_speed * 0.11, 0.15, 2.6);
+	float wind_factor = clamp(0.28 + u_wind_speed * 0.115, 0.18, 3.2);
+	float base_amp = u_wave_height * clamp(0.28 + u_wind_speed * 0.105, 0.16, 2.4);
 
-	float angles[4] = { 0.0, 0.42, -0.54, 1.02 };
-	float weights[4] = { 0.46, 0.27, 0.17, 0.10 };
-	float fmults[4] = { 1.00, 1.62, 2.38, 3.45 };
-	float smults[4] = { 1.00, 1.24, 1.48, 1.82 };
+	float angles[8] = { 0.0, 0.37, -0.49, 0.91, -1.12, 0.19, -0.78, 1.48 };
+	float weights[8] = { 0.30, 0.21, 0.15, 0.11, 0.085, 0.065, 0.045, 0.035 };
+	float fmults[8] = { 0.88, 1.29, 1.78, 2.41, 3.17, 4.23, 5.61, 7.39 };
+	float smults[8] = { 0.95, 1.12, 1.28, 1.45, 1.62, 1.84, 2.08, 2.35 };
 
 	vec3 disp = vec3(0.0);
 	vec2 grad = vec2(0.0);
 	float crest_acc = 0.0;
 
-	for (int i = 0; i < 4; i++) {
+	for (int i = 0; i < 8; i++) {
 		vec2 dir = rot2(wdir, angles[i]);
 		float k = max(u_wave_freq * fmults[i], 0.01);
 		float amp = base_amp * weights[i];
-		float speed = sqrt(9.81 * k) * smults[i] * wind_factor * 0.45;
+		float speed = sqrt(9.81 * k) * smults[i] * wind_factor * 0.42;
 		float phase = dot(dir, world_base.xz) * k - u_time * speed;
 		float s = sin(phase);
 		float c = cos(phase);
 
-		float horiz = min(amp * u_choppiness * 0.45, 0.32 / k);
+		float horiz = min(amp * u_choppiness * 0.42, 0.26 / k);
 
 		disp.x += dir.x * horiz * c;
 		disp.z += dir.y * horiz * c;
 		disp.y += amp * s;
 
 		grad += dir * (amp * k * c);
-		crest_acc += max(s, 0.0) * weights[i];
+		crest_acc += max(s, 0.0) * weights[i] * (0.75 + 0.35 * float(i) / 7.0);
 	}
 
 	// Interactive contact ripples & wakes (32 slots)
@@ -200,26 +202,40 @@ void vertex() {
 
 void fragment() {
 	vec2 wdir = length(u_wind_dir) > 0.001 ? normalize(u_wind_dir) : vec2(1.0, 0.0);
-	float flow = u_time * (0.14 + u_wind_speed * 0.028);
+	float flow = u_time * (0.11 + u_wind_speed * 0.022);
+	float cam_dist = length(CAMERA_POSITION_WORLD - v_world_pos);
+	// Smoothly attenuate high-frequency micro-normals with distance to prevent distant pixel shimmering.
+	float dist_aa = 1.0 - smoothstep(22.0, 95.0, cam_dist);
 
-	// Dual scrolling micro-detail normal perturbation (analytic FBM gradient)
-	vec2 uv_a = v_world_pos.xz * 0.55 + wdir * flow;
-	vec2 uv_b = v_world_pos.xz * 1.15 - rot2(wdir, 0.72) * (flow * 0.78);
-	float eps = 0.08;
+	// Domain-warped 3-layer organic micro-wave normals (zero grid repetition)
+	vec2 warp = vec2(
+		fbm2(v_world_pos.xz * 0.14 + wdir * (flow * 0.35)),
+		fbm2(v_world_pos.xz * 0.14 - rot2(wdir, 1.15) * (flow * 0.29) + vec2(7.3, 4.1))
+	) * 0.65;
+
+	vec2 uv_a = v_world_pos.xz * 0.34 + warp + wdir * flow;
+	vec2 uv_b = v_world_pos.xz * 0.78 - warp * 0.6 - rot2(wdir, 0.68) * (flow * 0.76);
+	vec2 uv_c = v_world_pos.xz * 1.65 + rot2(wdir, -0.92) * (flow * 1.18);
+	float eps = 0.09;
 	float ha = fbm2(uv_a);
 	float hax = fbm2(uv_a + vec2(eps, 0.0));
 	float haz = fbm2(uv_a + vec2(0.0, eps));
 	float hb = fbm2(uv_b);
 	float hbx = fbm2(uv_b + vec2(eps, 0.0));
 	float hbz = fbm2(uv_b + vec2(0.0, eps));
+	float hc = fbm2(uv_c);
+	float hcx = fbm2(uv_c + vec2(eps, 0.0));
+	float hcz = fbm2(uv_c + vec2(0.0, eps));
 
-	float detail_scale = clamp(0.18 + u_wind_speed * 0.025, 0.14, 0.65);
-	vec2 micro_grad = (vec2(hax - ha, haz - ha) * 0.65 + vec2(hbx - hb, hbz - hb) * 0.35) / eps * detail_scale;
+	float detail_scale = clamp(0.14 + u_wind_speed * 0.020, 0.12, 0.52);
+	vec2 grad_a = vec2(hax - ha, haz - ha) / eps;
+	vec2 grad_b = vec2(hbx - hb, hbz - hb) / eps;
+	vec2 grad_c = vec2(hcx - hc, hcz - hc) / eps;
+	vec2 micro_grad = (grad_a * 0.52 + grad_b * 0.33 * (0.4 + 0.6 * dist_aa) + grad_c * 0.15 * dist_aa) * detail_scale;
 
-	// Blend micro-detail normal in tangent space
 	vec3 micro_n = normalize(vec3(-micro_grad.x, -micro_grad.y, 1.0));
 	NORMAL_MAP = micro_n * 0.5 + 0.5;
-	NORMAL_MAP_DEPTH = 0.85;
+	NORMAL_MAP_DEPTH = mix(0.32, 0.82, dist_aa);
 
 	// Depth reconstruction (Godot 4.x Forward+ Vulkan/D3D12)
 	float raw_depth = texture(depth_texture, SCREEN_UV).r;
@@ -259,17 +275,23 @@ void fragment() {
 
 	vec3 final_color = mix(under_color + sss_glow, water_body * 1.15, fresnel * 0.55);
 
-	// Shoreline contact foam + steep crest whitecaps + interactive wake foam
-	float foam_noise = fbm2(v_world_pos.xz * 1.35 + wdir * (flow * 0.5));
+	// Organic lacy shoreline foam + steep crest whitecaps + interactive wake foam
+	float foam_n1 = fbm2(v_world_pos.xz * 0.95 + warp * 1.3 + wdir * (flow * 0.45));
+	float foam_n2 = fbm2(v_world_pos.xz * 2.4 - rot2(wdir, 0.85) * (flow * 0.35));
+	float foam_lace = foam_n1 * 0.65 + foam_n2 * 0.35;
 	float shore_band = 1.0 - smoothstep(0.0, max(u_shore_foam_depth, 0.05), depth_diff);
-	float shore_foam = smoothstep(0.32, 0.72, shore_band + (foam_noise - 0.5) * 0.45) * shore_band;
-	float crest_foam = smoothstep(u_crest_foam_threshold, u_crest_foam_threshold + 0.35, v_wave_crest + (foam_noise - 0.5) * 0.25) * clamp(u_wind_speed * 0.09, 0.0, 1.0);
-	float wake_foam = smoothstep(0.18, 0.75, v_ripple_foam * (0.65 + foam_noise * 0.5));
+	float shore_wave = sin(depth_diff * 7.5 - u_time * 2.4 + foam_n1 * 3.0) * 0.5 + 0.5;
+	float shore_foam = smoothstep(0.28, 0.70, shore_band * (0.7 + 0.3 * shore_wave) + (foam_lace - 0.48) * 0.48) * shore_band;
+	float crest_foam = smoothstep(u_crest_foam_threshold, u_crest_foam_threshold + 0.32, v_wave_crest + (foam_lace - 0.5) * 0.28) * clamp(u_wind_speed * 0.085, 0.0, 1.0);
+	float wake_foam = smoothstep(0.16, 0.72, v_ripple_foam * (0.6 + foam_lace * 0.55));
 	float total_foam = clamp((shore_foam + crest_foam * 0.85 + wake_foam) * u_foam_intensity, 0.0, 1.0);
+
+	// Distance-stabilized roughness avoids specular pixel flicker far away
+	float aa_roughness = mix(max(u_roughness, 0.14), u_roughness, dist_aa);
 
 	ALBEDO = mix(final_color, u_foam_color, total_foam);
 	METALLIC = mix(u_metallic, 0.0, total_foam);
-	ROUGHNESS = mix(u_roughness, 0.78, total_foam);
+	ROUGHNESS = mix(aa_roughness, 0.78, total_foam);
 	SPECULAR = mix(0.95, 0.25, total_foam);
 	ALPHA = clamp(smoothstep(0.0, 0.14, depth_diff) * 0.96 + total_foam * 0.9, 0.0, 1.0);
 }
@@ -522,20 +544,20 @@ void HybridWater3D::_step_water_interactions(double p_delta) {
 
 float HybridWater3D::_eval_gerstner_height_and_slope(const Vector2 &p_world_xz, double p_time, Vector2 &r_grad) const {
 	Vector2 wdir = wind_direction.length_squared() > 0.0001f ? wind_direction.normalized() : Vector2(1.0f, 0.0f);
-	const float wind_factor = CLAMP(0.25f + wind_speed * 0.125f, 0.15f, 3.5f);
-	const float base_amp = wave_height * CLAMP(0.25f + wind_speed * 0.11f, 0.15f, 2.6f);
+	const float wind_factor = CLAMP(0.28f + wind_speed * 0.115f, 0.18f, 3.2f);
+	const float base_amp = wave_height * CLAMP(0.28f + wind_speed * 0.105f, 0.16f, 2.4f);
 
 	float y = 0.0f;
 	r_grad = Vector2();
 
-	for (int i = 0; i < 4; i++) {
+	for (int i = 0; i < GERSTNER_WAVE_COUNT; i++) {
 		const float ca = Math::cos(WAVE_ANGLE_OFFSETS[i]);
 		const float sa = Math::sin(WAVE_ANGLE_OFFSETS[i]);
 		const Vector2 dir(wdir.x * ca - wdir.y * sa, wdir.x * sa + wdir.y * ca);
 
 		const float k = MAX(wave_frequency * WAVE_FREQ_MULTS[i], 0.01f);
 		const float amp = base_amp * WAVE_AMP_WEIGHTS[i];
-		const float speed = Math::sqrt(9.81f * k) * WAVE_SPEED_MULTS[i] * wind_factor * 0.45f;
+		const float speed = Math::sqrt(9.81f * k) * WAVE_SPEED_MULTS[i] * wind_factor * 0.42f;
 		const float phase = dir.dot(p_world_xz) * k - float(p_time) * speed;
 
 		y += amp * Math::sin(phase);
