@@ -1199,7 +1199,7 @@ Dictionary HybridGraphics::get_active_capabilities() const {
 	HybridSettingsState state = _read_settings_state();
 	String physics_engine = ps ? String(ps->get_setting("physics/3d/physics_engine", "DEFAULT")) : String("DEFAULT");
 
-	caps["hybrid_engine_version"] = "1.0.0";
+	caps["hybrid_engine_version"] = "1.1.0";
 	caps["gpu_name"] = gpu_name;
 	caps["gpu_vendor"] = gpu_vendor;
 	caps["rendering_driver"] = rs ? rs->get_current_rendering_driver_name() : String();
