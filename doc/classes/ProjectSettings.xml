@@ -1328,6 +1328,9 @@
 		<member name="hybrid_engine/graphics/advanced_reflections" type="bool" setter="" getter="" default="false">
 			Active les réflexions avancées (SSR avec demi-résolution adaptée au preset, occlusion spéculaire et résolution d'atlas des [ReflectionProbe]).
 		</member>
+		<member name="hybrid_engine/graphics/auto_realistic_sky" type="bool" setter="" getter="" default="false">
+			Crée automatiquement un ciel physique ([ProceduralSkyMaterial]) et un [Environment] de secours avec GI, SSR, brouillard volumétrique et post-traitement lorsqu'une nouvelle scène 3D n'a pas encore de [WorldEnvironment]. Désactivé automatiquement si un [WorldEnvironment] existe déjà ou si [member hybrid_engine/graphics/enabled] est désactivé.
+		</member>
 		<member name="hybrid_engine/graphics/cinematic_post_fx" type="bool" setter="" getter="" default="false">
 			Active le post-traitement cinématique : SMAA 1x, debanding, filtrage anisotrope 8x/16x, ainsi que tonemapping ACES/AgX et Glow équilibré lorsque l'application sur [Environment] est utilisée.
 		</member>

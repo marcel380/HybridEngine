@@ -21,7 +21,9 @@
 
 #ifndef _3D_DISABLED
 #include "scene/3d/world_environment.h"
+#include "scene/resources/3d/sky_material.h"
 #include "scene/resources/3d/world_3d.h"
+#include "scene/resources/sky.h"
 #endif // _3D_DISABLED
 
 namespace {
@@ -35,6 +37,7 @@ constexpr const char *K_ADVANCED_REFLECTIONS = "hybrid_engine/graphics/advanced_
 constexpr const char *K_VOLUMETRIC_ATMOSPHERE = "hybrid_engine/graphics/volumetric_atmosphere";
 constexpr const char *K_CINEMATIC_POST_FX = "hybrid_engine/graphics/cinematic_post_fx";
 constexpr const char *K_OVERRIDE_WORLD_ENV = "hybrid_engine/graphics/override_world_environment";
+constexpr const char *K_AUTO_REALISTIC_SKY = "hybrid_engine/graphics/auto_realistic_sky";
 constexpr const char *K_OCCLUSION_LOD = "hybrid_engine/graphics/occlusion_and_lod_boost";
 constexpr const char *K_ENHANCED_PHYSICS = "hybrid_engine/physics/enhanced_3d_physics";
 constexpr const char *K_PHYSICS_INTERP_3D = "hybrid_engine/physics/physics_interpolation_3d";
@@ -61,9 +64,12 @@ static const char *MANAGED_SETTING_KEYS[] = {
 	"rendering/environment/volumetric_fog/volume_size",
 	"rendering/environment/volumetric_fog/volume_depth",
 	"rendering/environment/volumetric_fog/use_filter",
+	"rendering/anti_aliasing/quality/msaa_3d",
+	"rendering/anti_aliasing/quality/use_taa",
 	"rendering/anti_aliasing/quality/screen_space_aa",
 	"rendering/anti_aliasing/quality/use_debanding",
 	"rendering/textures/default_filters/anisotropic_filtering_level",
+	"rendering/textures/default_filters/texture_mipmap_bias",
 	"rendering/occlusion_culling/use_occlusion_culling",
 	"rendering/mesh_lod/lod_change/threshold_pixels",
 	"physics/common/max_physics_steps_per_frame",
@@ -118,6 +124,7 @@ HybridGraphics::HybridSettingsState HybridGraphics::_read_settings_state() const
 	s.volumetric_atmosphere = bool(ps->get_setting(K_VOLUMETRIC_ATMOSPHERE, false));
 	s.cinematic_post_fx = bool(ps->get_setting(K_CINEMATIC_POST_FX, false));
 	s.override_world_environment = bool(ps->get_setting(K_OVERRIDE_WORLD_ENV, false));
+	s.auto_realistic_sky = bool(ps->get_setting(K_AUTO_REALISTIC_SKY, false));
 	s.occlusion_and_lod_boost = bool(ps->get_setting(K_OCCLUSION_LOD, false));
 	s.enhanced_3d_physics = bool(ps->get_setting(K_ENHANCED_PHYSICS, false));
 	s.physics_interpolation_3d = bool(ps->get_setting(K_PHYSICS_INTERP_3D, false));
@@ -160,6 +167,8 @@ void HybridGraphics::_capture_original_snapshot() {
 	Viewport *vp = _get_root_viewport();
 	if (vp) {
 		has_viewport_snapshot = true;
+		orig_vp_msaa_3d = int(vp->get_msaa_3d());
+		orig_vp_use_taa = vp->is_using_taa();
 		orig_vp_screen_space_aa = int(vp->get_screen_space_aa());
 		orig_vp_use_debanding = vp->is_using_debanding();
 		orig_vp_aniso_level = int(vp->get_anisotropic_filtering_level());
@@ -550,13 +559,18 @@ void HybridGraphics::_apply_post_fx_settings(const HybridSettingsState &p_state,
 	ProjectSettings *ps = ProjectSettings::get_singleton();
 
 	if (!p_state.cinematic_post_fx) {
+		_restore_setting_key("rendering/anti_aliasing/quality/msaa_3d");
+		_restore_setting_key("rendering/anti_aliasing/quality/use_taa");
 		_restore_setting_key("rendering/anti_aliasing/quality/screen_space_aa");
 		_restore_setting_key("rendering/anti_aliasing/quality/use_debanding");
 		_restore_setting_key("rendering/textures/default_filters/anisotropic_filtering_level");
+		_restore_setting_key("rendering/textures/default_filters/texture_mipmap_bias");
 		if (rs && ps) {
 			rs->material_set_use_debanding(bool(ps->get_setting("rendering/anti_aliasing/quality/use_debanding", false)));
 		}
 		if (p_root_vp && has_viewport_snapshot) {
+			p_root_vp->set_msaa_3d(Viewport::MSAA(orig_vp_msaa_3d));
+			p_root_vp->set_use_taa(orig_vp_use_taa);
 			p_root_vp->set_screen_space_aa(Viewport::ScreenSpaceAA(orig_vp_screen_space_aa));
 			p_root_vp->set_use_debanding(orig_vp_use_debanding);
 			p_root_vp->set_anisotropic_filtering_level(Viewport::AnisotropicFiltering(orig_vp_aniso_level));
@@ -564,16 +578,22 @@ void HybridGraphics::_apply_post_fx_settings(const HybridSettingsState &p_state,
 		return;
 	}
 
-	const int aniso_level = (p_state.preset == PRESET_ULTRA) ? 4 : 3; // 16x Ultra, 8x otherwise.
+	const int aniso_level = (p_state.preset == PRESET_PERFORMANCE) ? 3 : 4; // 16x Balanced/Ultra/Custom, 8x Performance.
+	const Viewport::MSAA msaa_mode = (p_state.preset == PRESET_PERFORMANCE) ? Viewport::MSAA_DISABLED : Viewport::MSAA_2X;
 
+	_set_setting_tracked("rendering/anti_aliasing/quality/msaa_3d", int(msaa_mode));
+	_set_setting_tracked("rendering/anti_aliasing/quality/use_taa", false);
 	_set_setting_tracked("rendering/anti_aliasing/quality/screen_space_aa", int(Viewport::SCREEN_SPACE_AA_SMAA));
 	_set_setting_tracked("rendering/anti_aliasing/quality/use_debanding", true);
 	_set_setting_tracked("rendering/textures/default_filters/anisotropic_filtering_level", aniso_level);
+	_set_setting_tracked("rendering/textures/default_filters/texture_mipmap_bias", -0.2f);
 
 	if (rs) {
 		rs->material_set_use_debanding(true);
 	}
 	if (p_root_vp) {
+		p_root_vp->set_msaa_3d(msaa_mode);
+		p_root_vp->set_use_taa(false);
 		p_root_vp->set_screen_space_aa(Viewport::SCREEN_SPACE_AA_SMAA);
 		p_root_vp->set_use_debanding(true);
 		p_root_vp->set_anisotropic_filtering_level(Viewport::AnisotropicFiltering(aniso_level));
@@ -591,11 +611,11 @@ void HybridGraphics::_apply_occlusion_lod_settings(const HybridSettingsState &p_
 		return;
 	}
 
-	float lod_threshold = 1.5f;
+	float lod_threshold = 0.5f;
 	if (p_state.preset == PRESET_PERFORMANCE) {
-		lod_threshold = 2.5f;
+		lod_threshold = 1.5f;
 	} else if (p_state.preset == PRESET_ULTRA || p_state.preset == PRESET_CUSTOM) {
-		lod_threshold = 1.0f;
+		lod_threshold = 0.35f;
 	}
 
 	_set_setting_tracked("rendering/occlusion_culling/use_occlusion_culling", true);
@@ -675,6 +695,57 @@ void HybridGraphics::_restore_all_tracked_environments() {
 	original_environments.clear();
 }
 
+void HybridGraphics::_ensure_auto_realistic_sky(bool p_enable) {
+#ifndef _3D_DISABLED
+	Viewport *vp = _get_root_viewport();
+	if (!vp) {
+		return;
+	}
+	Ref<World3D> world = vp->find_world_3d();
+	if (world.is_null()) {
+		return;
+	}
+
+	if (!p_enable) {
+		if (auto_fallback_attached && world->get_fallback_environment() == auto_fallback_env) {
+			world->set_fallback_environment(Ref<Environment>());
+		}
+		auto_fallback_attached = false;
+		return;
+	}
+
+	// Only attach fallback sky if the scene does not already define a fallback environment.
+	if (world->get_fallback_environment().is_null() || world->get_fallback_environment() == auto_fallback_env) {
+		if (auto_fallback_env.is_null()) {
+			Ref<ProceduralSkyMaterial> sky_mat;
+			sky_mat.instantiate();
+			sky_mat->set_sky_top_color(Color(0.11f, 0.27f, 0.54f));
+			sky_mat->set_sky_horizon_color(Color(0.68f, 0.77f, 0.88f));
+			sky_mat->set_ground_bottom_color(Color(0.10f, 0.11f, 0.12f));
+			sky_mat->set_ground_horizon_color(Color(0.42f, 0.41f, 0.39f));
+
+			Ref<Sky> sky;
+			sky.instantiate();
+			sky->set_material(sky_mat);
+
+			auto_fallback_env.instantiate();
+			auto_fallback_env->set_background(Environment::BG_SKY);
+			auto_fallback_env->set_sky(sky);
+			auto_fallback_env->set_ambient_source(Environment::AMBIENT_SOURCE_SKY);
+			auto_fallback_env->set_ambient_light_sky_contribution(0.85f);
+			auto_fallback_env->set_reflection_source(Environment::REFLECTION_SOURCE_SKY);
+			auto_fallback_env->set_tonemapper(Environment::TONE_MAPPER_LINEAR);
+			auto_fallback_env->set_fog_enabled(true);
+			auto_fallback_env->set_fog_light_color(Color(0.68f, 0.76f, 0.86f));
+			auto_fallback_env->set_fog_density(0.0007f);
+			auto_fallback_env->set_fog_aerial_perspective(0.35f);
+		}
+		world->set_fallback_environment(auto_fallback_env);
+		auto_fallback_attached = true;
+	}
+#endif // _3D_DISABLED
+}
+
 void HybridGraphics::_apply_active_state(const HybridSettingsState &p_state, bool p_emit_signal) {
 	_ensure_scene_tree_connected();
 	_capture_original_snapshot();
@@ -688,7 +759,9 @@ void HybridGraphics::_apply_active_state(const HybridSettingsState &p_state, boo
 	_apply_occlusion_lod_settings(p_state, root_vp);
 	_apply_physics_settings(p_state);
 
-	if (p_state.override_world_environment) {
+	_ensure_auto_realistic_sky(p_state.auto_realistic_sky);
+
+	if (p_state.override_world_environment || p_state.auto_realistic_sky) {
 		_apply_to_active_world_environment();
 	} else if (!original_environments.is_empty()) {
 		_restore_all_tracked_environments();
@@ -776,6 +849,8 @@ void HybridGraphics::restore_original_settings() {
 
 		Viewport *vp = _get_root_viewport();
 		if (vp && has_viewport_snapshot) {
+			vp->set_msaa_3d(Viewport::MSAA(orig_vp_msaa_3d));
+			vp->set_use_taa(orig_vp_use_taa);
 			vp->set_screen_space_aa(Viewport::ScreenSpaceAA(orig_vp_screen_space_aa));
 			vp->set_use_debanding(orig_vp_use_debanding);
 			vp->set_anisotropic_filtering_level(Viewport::AnisotropicFiltering(orig_vp_aniso_level));
@@ -783,6 +858,8 @@ void HybridGraphics::restore_original_settings() {
 			vp->set_mesh_lod_threshold(orig_vp_mesh_lod_threshold);
 			vp->set_positional_shadow_atlas_size(orig_vp_pos_shadow_atlas_size);
 		}
+
+		_ensure_auto_realistic_sky(false);
 
 		if (Engine::get_singleton()) {
 			Engine::get_singleton()->set_max_physics_steps_per_frame(orig_max_physics_steps);

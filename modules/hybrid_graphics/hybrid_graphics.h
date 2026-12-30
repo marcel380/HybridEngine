@@ -51,6 +51,7 @@ private:
 		bool volumetric_atmosphere = false;
 		bool cinematic_post_fx = false;
 		bool override_world_environment = false;
+		bool auto_realistic_sky = false;
 		bool occlusion_and_lod_boost = false;
 		bool enhanced_3d_physics = false;
 		bool physics_interpolation_3d = false;
@@ -65,6 +66,7 @@ private:
 					volumetric_atmosphere == p_other.volumetric_atmosphere &&
 					cinematic_post_fx == p_other.cinematic_post_fx &&
 					override_world_environment == p_other.override_world_environment &&
+					auto_realistic_sky == p_other.auto_realistic_sky &&
 					occlusion_and_lod_boost == p_other.occlusion_and_lod_boost &&
 					enhanced_3d_physics == p_other.enhanced_3d_physics &&
 					physics_interpolation_3d == p_other.physics_interpolation_3d;
@@ -123,12 +125,17 @@ private:
 	double orig_physics_jitter_fix = 0.5;
 	bool orig_physics_interpolation = false;
 	bool has_viewport_snapshot = false;
+	int orig_vp_msaa_3d = 0;
+	bool orig_vp_use_taa = false;
 	int orig_vp_screen_space_aa = 0;
 	bool orig_vp_use_debanding = false;
 	int orig_vp_aniso_level = 2;
 	bool orig_vp_occlusion_culling = false;
 	float orig_vp_mesh_lod_threshold = 1.0f;
 	int orig_vp_pos_shadow_atlas_size = 4096;
+
+	Ref<Environment> auto_fallback_env;
+	bool auto_fallback_attached = false;
 
 	HybridSettingsState _read_settings_state() const;
 	void _capture_original_snapshot();
@@ -144,6 +151,7 @@ private:
 	void _apply_occlusion_lod_settings(const HybridSettingsState &p_state, Viewport *p_root_vp);
 	void _apply_physics_settings(const HybridSettingsState &p_state);
 	void _apply_to_active_world_environment();
+	void _ensure_auto_realistic_sky(bool p_enable);
 	void _restore_all_tracked_environments();
 	void _ensure_scene_tree_connected();
 	void _on_scene_changed();

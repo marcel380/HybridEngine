@@ -68,6 +68,10 @@ static void _register_hybrid_project_settings() {
 			false);
 
 	GLOBAL_DEF_BASIC(
+			PropertyInfo(Variant::BOOL, "hybrid_engine/graphics/auto_realistic_sky"),
+			false);
+
+	GLOBAL_DEF_BASIC(
 			PropertyInfo(Variant::BOOL, "hybrid_engine/graphics/occlusion_and_lod_boost"),
 			false);
 
