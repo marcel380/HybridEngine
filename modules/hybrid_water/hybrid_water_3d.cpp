@@ -14,12 +14,16 @@
 #include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
 #include "core/object/object.h"
+#include "scene/3d/camera_3d.h"
 #include "scene/3d/mesh_instance_3d.h"
 #include "scene/3d/physics/area_3d.h"
 #include "scene/3d/physics/character_body_3d.h"
 #include "scene/3d/physics/collision_shape_3d.h"
 #include "scene/3d/physics/physics_body_3d.h"
 #include "scene/3d/physics/rigid_body_3d.h"
+#include "scene/gui/color_rect.h"
+#include "scene/main/canvas_layer.h"
+#include "scene/main/viewport.h"
 
 namespace {
 
@@ -61,10 +65,10 @@ uniform float u_metallic = 0.08;
 uniform float u_fresnel_power = 4.2;
 uniform float u_sss_strength = 0.42;
 
-uniform float u_shore_foam_depth = 0.85;
-uniform float u_crest_foam_threshold = 0.55;
-uniform float u_foam_intensity = 0.88;
-uniform float u_caustics_strength = 0.32;
+uniform float u_shore_foam_depth = 0.18;
+uniform float u_crest_foam_threshold = 0.78;
+uniform float u_foam_intensity = 0.12;
+uniform float u_caustics_strength = 0.36;
 
 uniform vec4 u_ripple_pos_time[32];
 uniform vec4 u_ripple_params[32];
@@ -258,42 +262,107 @@ void fragment() {
 	}
 	vec3 refracted_bg = texture(screen_texture, refr_uv).rgb;
 
-	// Underwater caustics in shallow water
-	float caust = caustics_pattern(v_world_pos.xz + micro_grad * 1.4, u_time);
-	float shallow_caust_mask = exp(-max(refr_depth_diff, 0.0) * 0.28) * u_caustics_strength;
-	refracted_bg += vec3(0.75, 0.92, 1.0) * caust * shallow_caust_mask;
+	// True 3D spectral Beer-Lambert depth absorption (red absorbs fastest, then green, then blue)
+	float safe_depth = max(refr_depth_diff, 0.0);
+	float clarity = max(u_clarity, 0.05);
+	vec3 spectral_trans = exp(-safe_depth * vec3(0.72, 0.28, 0.16) * clarity * 1.65);
+	float depth_t = 1.0 - exp(-safe_depth * clarity * 0.65);
 
-	// Beer-Lambert depth absorption
-	float absorb = exp(-max(refr_depth_diff, 0.0) * max(u_clarity, 0.05));
-	vec3 water_body = mix(u_deep_color, u_shallow_color, clamp(absorb, 0.0, 1.0));
-	vec3 under_color = mix(water_body, refracted_bg * mix(vec3(1.0), u_shallow_color * 1.8, 1.0 - absorb), clamp(absorb * 0.92, 0.0, 1.0));
+	// Underwater caustics in shallow-to-mid depth
+	float caust = caustics_pattern(v_world_pos.xz + micro_grad * 1.5, u_time);
+	float shallow_caust_mask = exp(-safe_depth * 0.32) * u_caustics_strength;
+	vec3 lit_bed = refracted_bg + vec3(0.55, 0.82, 0.92) * caust * shallow_caust_mask;
+
+	// Deep volume color + depth-attenuated refracted seabed (gives genuine 3D depth volume!)
+	vec3 volume_col = mix(u_shallow_color, u_deep_color, clamp(depth_t, 0.0, 1.0));
+	vec3 transmitted = lit_bed * spectral_trans;
+	vec3 under_color = mix(volume_col, transmitted + volume_col * (1.0 - spectral_trans) * 0.55, clamp(max(spectral_trans.b, 0.12), 0.0, 1.0));
 
 	// Schlick Fresnel reflection & thin-crest subsurface scattering (SSS)
-	float ndv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+	vec3 view_n = normalize(FRONT_FACING ? NORMAL : -NORMAL);
+	float ndv = clamp(dot(view_n, normalize(VIEW)), 0.0, 1.0);
 	float fresnel = clamp(0.02 + 0.98 * pow(1.0 - ndv, u_fresnel_power), 0.0, 1.0);
-	vec3 sss_glow = u_shallow_color * (1.8 * u_sss_strength * clamp(v_wave_crest, 0.0, 1.0) * (1.0 - ndv * 0.5));
+	vec3 sss_glow = u_shallow_color * (1.45 * u_sss_strength * clamp(v_wave_crest, 0.0, 1.0) * (1.0 - ndv * 0.5));
 
-	vec3 final_color = mix(under_color + sss_glow, water_body * 1.15, fresnel * 0.55);
+	vec3 final_color;
+	if (FRONT_FACING) {
+		final_color = mix(under_color + sss_glow, volume_col * 1.12, fresnel * 0.42);
+	} else {
+		// Looking UP from underwater: Snell's Window (bright sky circle overhead, deep reflection at grazing angles)
+		float snell_window = smoothstep(0.32, 0.72, ndv);
+		final_color = mix(u_deep_color * 1.1, refracted_bg * vec3(0.68, 0.92, 1.0), snell_window * 0.85);
+	}
 
-	// Organic lacy shoreline foam + steep crest whitecaps + interactive wake foam
-	float foam_n1 = fbm2(v_world_pos.xz * 0.95 + warp * 1.3 + wdir * (flow * 0.45));
-	float foam_n2 = fbm2(v_world_pos.xz * 2.4 - rot2(wdir, 0.85) * (flow * 0.35));
-	float foam_lace = foam_n1 * 0.65 + foam_n2 * 0.35;
-	float shore_band = 1.0 - smoothstep(0.0, max(u_shore_foam_depth, 0.05), depth_diff);
-	float shore_wave = sin(depth_diff * 7.5 - u_time * 2.4 + foam_n1 * 3.0) * 0.5 + 0.5;
-	float shore_foam = smoothstep(0.28, 0.70, shore_band * (0.7 + 0.3 * shore_wave) + (foam_lace - 0.48) * 0.48) * shore_band;
-	float crest_foam = smoothstep(u_crest_foam_threshold, u_crest_foam_threshold + 0.32, v_wave_crest + (foam_lace - 0.5) * 0.28) * clamp(u_wind_speed * 0.085, 0.0, 1.0);
-	float wake_foam = smoothstep(0.16, 0.72, v_ripple_foam * (0.6 + foam_lace * 0.55));
-	float total_foam = clamp((shore_foam + crest_foam * 0.85 + wake_foam) * u_foam_intensity, 0.0, 1.0);
+	// Ultra-subtle translucent foam (no harsh chalky white rings!)
+	float foam_n1 = fbm2(v_world_pos.xz * 1.15 + warp * 1.2 + wdir * (flow * 0.45));
+	float foam_n2 = fbm2(v_world_pos.xz * 2.8 - rot2(wdir, 0.85) * (flow * 0.35));
+	float foam_lace = foam_n1 * 0.6 + foam_n2 * 0.4;
+	float shore_band = 1.0 - smoothstep(0.0, max(u_shore_foam_depth, 0.04), depth_diff);
+	float shore_foam = smoothstep(0.55, 0.88, shore_band * 0.75 + (foam_lace - 0.35) * 0.45) * shore_band * 0.45;
+	float crest_foam = smoothstep(u_crest_foam_threshold, u_crest_foam_threshold + 0.28, v_wave_crest + (foam_lace - 0.5) * 0.22) * clamp((u_wind_speed - 7.0) * 0.07, 0.0, 0.85);
+	float wake_foam = smoothstep(0.32, 0.85, v_ripple_foam * (0.55 + foam_lace * 0.5)) * 0.55;
+	float total_foam = FRONT_FACING ? clamp((shore_foam + crest_foam + wake_foam) * u_foam_intensity, 0.0, 0.68) : 0.0;
 
 	// Distance-stabilized roughness avoids specular pixel flicker far away
 	float aa_roughness = mix(max(u_roughness, 0.14), u_roughness, dist_aa);
 
 	ALBEDO = mix(final_color, u_foam_color, total_foam);
 	METALLIC = mix(u_metallic, 0.0, total_foam);
-	ROUGHNESS = mix(aa_roughness, 0.78, total_foam);
-	SPECULAR = mix(0.95, 0.25, total_foam);
-	ALPHA = clamp(smoothstep(0.0, 0.14, depth_diff) * 0.96 + total_foam * 0.9, 0.0, 1.0);
+	ROUGHNESS = mix(aa_roughness, 0.65, total_foam);
+	SPECULAR = mix(0.95, 0.35, total_foam);
+	// Soft smooth shoreline alpha so water blends organically into banks & submerged objects
+	ALPHA = FRONT_FACING ? clamp(smoothstep(0.0, 0.09, depth_diff) * 0.94 + total_foam * 0.4, 0.0, 0.98) : 0.88;
+}
+)GLSL";
+
+// Built-in full-screen volumetric underwater immersion shader (activates automatically
+// whenever the active Camera3D goes below the live wave surface inside water bounds).
+static const char *HYBRID_UNDERWATER_SHADER_CODE = R"GLSL(
+shader_type canvas_item;
+
+uniform sampler2D screen_tex : hint_screen_texture, repeat_disable, filter_linear_mipmap;
+uniform float u_time = 0.0;
+uniform float u_submersion = 0.5;
+uniform float u_fog_density = 0.11;
+uniform vec3 u_tint : source_color = vec3(0.03, 0.24, 0.30);
+
+float hash21(vec2 p) {
+	p = fract(p * vec2(127.1, 311.7));
+	p += dot(p, p + 34.23);
+	return fract(p.x * p.y);
+}
+
+float vnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+	           mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+
+void fragment() {
+	// Gentle underwater refractive wobble
+	vec2 wave_uv = SCREEN_UV;
+	wave_uv.x += sin(SCREEN_UV.y * 16.0 + u_time * 2.4) * 0.0022;
+	wave_uv.y += cos(SCREEN_UV.x * 13.0 - u_time * 1.9) * 0.0018;
+	vec3 scene_col = texture(screen_tex, clamp(wave_uv, vec2(0.002), vec2(0.998))).rgb;
+
+	// Depth-driven volumetric absorption + downward depth darkening
+	float depth_dark = clamp(exp(-u_submersion * 0.22), 0.38, 1.0);
+	float fog_amt = clamp(0.28 + u_submersion * u_fog_density * 1.15, 0.26, 0.72);
+	vec3 absorbed = scene_col * vec3(0.58, 0.90, 0.96) * depth_dark;
+
+	// Subtle sunlit volumetric shafts near the top of the screen
+	float shaft = vnoise(vec2(SCREEN_UV.x * 7.5 + sin(u_time * 0.35) * 0.6, SCREEN_UV.y * 1.2 - u_time * 0.15));
+	float ray_mask = (1.0 - smoothstep(0.0, 0.78, SCREEN_UV.y)) * pow(shaft, 3.0) * 0.22 * depth_dark;
+
+	// Soft aquatic vignette for authentic underwater depth feel
+	float vig = length((SCREEN_UV - vec2(0.5)) * vec2(1.2, 1.0));
+	float vig_dark = 1.0 - smoothstep(0.35, 0.95, vig) * 0.32;
+
+	vec3 water_fog = u_tint * depth_dark;
+	vec3 out_col = mix(absorbed, water_fog, fog_amt) * vig_dark + vec3(0.24, 0.62, 0.72) * ray_mask;
+	COLOR = vec4(out_col, 1.0);
 }
 )GLSL";
 
@@ -312,6 +381,12 @@ HybridWater3D::HybridWater3D() {
 
 	water_material.instantiate();
 	water_material->set_shader(water_shader);
+
+	underwater_shader.instantiate();
+	underwater_shader->set_code(HYBRID_UNDERWATER_SHADER_CODE);
+
+	underwater_material.instantiate();
+	underwater_material->set_shader(underwater_shader);
 
 	plane_mesh.instantiate();
 	box_shape.instantiate();
@@ -351,6 +426,22 @@ void HybridWater3D::_ensure_internal_nodes() {
 		contact_area->connect(SNAME("body_entered"), callable_mp(this, &HybridWater3D::_on_area_body_entered));
 		contact_area->connect(SNAME("body_exited"), callable_mp(this, &HybridWater3D::_on_area_body_exited));
 		add_child(contact_area, false, INTERNAL_MODE_FRONT);
+	}
+
+	if (!underwater_layer) {
+		underwater_layer = memnew(CanvasLayer);
+		underwater_layer->set_name("_HybridUnderwaterLayer");
+		underwater_layer->set_layer(5);
+		underwater_layer->set_visible(false);
+
+		underwater_rect = memnew(ColorRect);
+		underwater_rect->set_name("_HybridUnderwaterRect");
+		underwater_rect->set_anchors_and_offsets_preset(Control::PRESET_FULL_RECT);
+		underwater_rect->set_mouse_filter(Control::MOUSE_FILTER_IGNORE);
+		underwater_rect->set_material(underwater_material);
+		underwater_layer->add_child(underwater_rect);
+
+		add_child(underwater_layer, false, INTERNAL_MODE_FRONT);
 	}
 }
 
@@ -397,6 +488,11 @@ void HybridWater3D::_sync_shader_parameters() {
 	water_material->set_shader_parameter(SNAME("u_crest_foam_threshold"), crest_foam_threshold);
 	water_material->set_shader_parameter(SNAME("u_foam_intensity"), foam_intensity);
 	water_material->set_shader_parameter(SNAME("u_caustics_strength"), caustics_strength);
+
+	if (underwater_material.is_valid()) {
+		underwater_material->set_shader_parameter(SNAME("u_fog_density"), underwater_fog_density);
+		underwater_material->set_shader_parameter(SNAME("u_tint"), underwater_tint);
+	}
 }
 
 void HybridWater3D::_upload_ripples_to_shader() {
@@ -433,6 +529,7 @@ void HybridWater3D::_notification(int p_what) {
 					_upload_ripples_to_shader();
 				}
 			}
+			_update_underwater_overlay();
 		} break;
 
 		case NOTIFICATION_PHYSICS_PROCESS: {
@@ -443,6 +540,45 @@ void HybridWater3D::_notification(int p_what) {
 		} break;
 	}
 }
+
+void HybridWater3D::_update_underwater_overlay() {
+	if (!underwater_layer) {
+		return;
+	}
+	if (!underwater_effect_enabled || !is_visible_in_tree() || (Engine::get_singleton() && Engine::get_singleton()->is_editor_hint())) {
+		camera_underwater = false;
+		underwater_layer->set_visible(false);
+		return;
+	}
+	Viewport *vp = get_viewport();
+	Camera3D *cam = vp ? vp->get_camera_3d() : nullptr;
+	if (!cam) {
+		camera_underwater = false;
+		underwater_layer->set_visible(false);
+		return;
+	}
+	const Vector3 cam_pos = cam->get_global_position();
+	const Vector3 local_cam = to_local(cam_pos);
+	const bool inside_xz = Math::abs(local_cam.x) <= water_size.x * 0.5f && Math::abs(local_cam.z) <= water_size.y * 0.5f;
+	if (!inside_xz) {
+		camera_underwater = false;
+		underwater_layer->set_visible(false);
+		return;
+	}
+	const float surf_y = get_water_height_at(cam_pos);
+	const float base_y = get_global_position().y;
+	const float submersion = surf_y - cam_pos.y;
+	const bool now_under = submersion > 0.02f && cam_pos.y >= (base_y - detection_depth - 2.0f);
+	camera_underwater = now_under;
+	underwater_layer->set_visible(now_under);
+	if (now_under && underwater_material.is_valid()) {
+		underwater_material->set_shader_parameter(SNAME("u_time"), float(water_time));
+		underwater_material->set_shader_parameter(SNAME("u_submersion"), submersion);
+		underwater_material->set_shader_parameter(SNAME("u_fog_density"), underwater_fog_density);
+		underwater_material->set_shader_parameter(SNAME("u_tint"), underwater_tint);
+	}
+}
+
 
 void HybridWater3D::_on_area_body_entered(Node3D *p_body) {
 	if (!p_body || !Object::cast_to<PhysicsBody3D>(p_body)) {
@@ -663,11 +799,13 @@ void HybridWater3D::apply_weather_preset(int p_preset) {
 			wave_height = 0.14f;
 			wave_choppiness = 0.25f;
 			wave_frequency = 0.26f;
-			shallow_color = Color(0.06f, 0.28f, 0.30f);
-			deep_color = Color(0.012f, 0.045f, 0.085f);
-			water_clarity = 0.45f;
+			shallow_color = Color(0.05f, 0.26f, 0.30f);
+			deep_color = Color(0.01f, 0.042f, 0.085f);
+			underwater_tint = Color(0.025f, 0.19f, 0.25f);
+			water_clarity = 0.38f;
 			roughness = 0.025f;
-			foam_intensity = 0.55f;
+			shore_foam_depth = 0.12f;
+			foam_intensity = 0.04f;
 			sss_strength = 0.25f;
 			break;
 		case PRESET_BREEZY_COAST:
@@ -675,11 +813,14 @@ void HybridWater3D::apply_weather_preset(int p_preset) {
 			wave_height = 0.42f;
 			wave_choppiness = 0.58f;
 			wave_frequency = 0.21f;
-			shallow_color = Color(0.05f, 0.36f, 0.40f);
-			deep_color = Color(0.015f, 0.07f, 0.14f);
-			water_clarity = 0.36f;
+			shallow_color = Color(0.045f, 0.33f, 0.39f);
+			deep_color = Color(0.012f, 0.062f, 0.135f);
+			underwater_tint = Color(0.03f, 0.24f, 0.30f);
+			water_clarity = 0.32f;
 			roughness = 0.045f;
-			foam_intensity = 0.88f;
+			shore_foam_depth = 0.18f;
+			foam_intensity = 0.12f;
+			crest_foam_threshold = 0.78f;
 			sss_strength = 0.45f;
 			break;
 		case PRESET_STORMY_OCEAN:
@@ -687,12 +828,14 @@ void HybridWater3D::apply_weather_preset(int p_preset) {
 			wave_height = 1.15f;
 			wave_choppiness = 0.92f;
 			wave_frequency = 0.14f;
-			shallow_color = Color(0.06f, 0.17f, 0.21f);
-			deep_color = Color(0.01f, 0.03f, 0.065f);
-			water_clarity = 0.68f;
+			shallow_color = Color(0.05f, 0.16f, 0.21f);
+			deep_color = Color(0.008f, 0.028f, 0.062f);
+			underwater_tint = Color(0.02f, 0.11f, 0.16f);
+			water_clarity = 0.58f;
 			roughness = 0.09f;
-			foam_intensity = 1.25f;
-			crest_foam_threshold = 0.36f;
+			shore_foam_depth = 0.30f;
+			foam_intensity = 0.36f;
+			crest_foam_threshold = 0.58f;
 			sss_strength = 0.52f;
 			break;
 		case PRESET_TROPICAL_LAGOON:
@@ -700,11 +843,13 @@ void HybridWater3D::apply_weather_preset(int p_preset) {
 			wave_height = 0.22f;
 			wave_choppiness = 0.35f;
 			wave_frequency = 0.24f;
-			shallow_color = Color(0.08f, 0.66f, 0.64f);
-			deep_color = Color(0.02f, 0.18f, 0.34f);
-			water_clarity = 0.20f;
+			shallow_color = Color(0.06f, 0.58f, 0.60f);
+			deep_color = Color(0.015f, 0.16f, 0.32f);
+			underwater_tint = Color(0.04f, 0.36f, 0.42f);
+			water_clarity = 0.18f;
 			roughness = 0.035f;
-			foam_intensity = 0.75f;
+			shore_foam_depth = 0.14f;
+			foam_intensity = 0.08f;
 			caustics_strength = 0.55f;
 			sss_strength = 0.65f;
 			break;
@@ -833,6 +978,24 @@ void HybridWater3D::set_caustics_strength(float p_strength) {
 	_sync_shader_parameters();
 }
 
+void HybridWater3D::set_underwater_effect_enabled(bool p_enabled) {
+	underwater_effect_enabled = p_enabled;
+	if (!p_enabled && underwater_layer) {
+		camera_underwater = false;
+		underwater_layer->set_visible(false);
+	}
+}
+
+void HybridWater3D::set_underwater_fog_density(float p_density) {
+	underwater_fog_density = CLAMP(p_density, 0.01f, 1.5f);
+	_sync_shader_parameters();
+}
+
+void HybridWater3D::set_underwater_tint(const Color &p_tint) {
+	underwater_tint = p_tint;
+	_sync_shader_parameters();
+}
+
 void HybridWater3D::set_interactive_ripples_enabled(bool p_enabled) {
 	interactive_ripples_enabled = p_enabled;
 	if (!p_enabled) {
@@ -927,6 +1090,15 @@ void HybridWater3D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_caustics_strength", "strength"), &HybridWater3D::set_caustics_strength);
 	ClassDB::bind_method(D_METHOD("get_caustics_strength"), &HybridWater3D::get_caustics_strength);
 
+	// Underwater Volume
+	ClassDB::bind_method(D_METHOD("set_underwater_effect_enabled", "enabled"), &HybridWater3D::set_underwater_effect_enabled);
+	ClassDB::bind_method(D_METHOD("is_underwater_effect_enabled"), &HybridWater3D::is_underwater_effect_enabled);
+	ClassDB::bind_method(D_METHOD("set_underwater_fog_density", "density"), &HybridWater3D::set_underwater_fog_density);
+	ClassDB::bind_method(D_METHOD("get_underwater_fog_density"), &HybridWater3D::get_underwater_fog_density);
+	ClassDB::bind_method(D_METHOD("set_underwater_tint", "tint"), &HybridWater3D::set_underwater_tint);
+	ClassDB::bind_method(D_METHOD("get_underwater_tint"), &HybridWater3D::get_underwater_tint);
+	ClassDB::bind_method(D_METHOD("is_camera_underwater"), &HybridWater3D::is_camera_underwater);
+
 	// Interactive Deformation
 	ClassDB::bind_method(D_METHOD("set_interactive_ripples_enabled", "enabled"), &HybridWater3D::set_interactive_ripples_enabled);
 	ClassDB::bind_method(D_METHOD("is_interactive_ripples_enabled"), &HybridWater3D::is_interactive_ripples_enabled);
@@ -990,6 +1162,11 @@ void HybridWater3D::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "crest_foam_threshold", PROPERTY_HINT_RANGE, "0.05,1.0,0.01"), "set_crest_foam_threshold", "get_crest_foam_threshold");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "foam_intensity", PROPERTY_HINT_RANGE, "0.0,2.0,0.02"), "set_foam_intensity", "get_foam_intensity");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "caustics_strength", PROPERTY_HINT_RANGE, "0.0,1.5,0.02"), "set_caustics_strength", "get_caustics_strength");
+
+	ADD_GROUP("Underwater Volume", "");
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "underwater_effect_enabled"), "set_underwater_effect_enabled", "is_underwater_effect_enabled");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "underwater_fog_density", PROPERTY_HINT_RANGE, "0.01,1.0,0.01"), "set_underwater_fog_density", "get_underwater_fog_density");
+	ADD_PROPERTY(PropertyInfo(Variant::COLOR, "underwater_tint", PROPERTY_HINT_COLOR_NO_ALPHA), "set_underwater_tint", "get_underwater_tint");
 
 	ADD_GROUP("Interactive Deformation", "");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "interactive_ripples_enabled"), "set_interactive_ripples_enabled", "is_interactive_ripples_enabled");

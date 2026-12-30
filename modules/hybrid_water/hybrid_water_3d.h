@@ -18,7 +18,9 @@
 #include "scene/resources/shader.h"
 
 class Area3D;
+class CanvasLayer;
 class CollisionShape3D;
+class ColorRect;
 class MeshInstance3D;
 class PhysicsBody3D;
 
@@ -56,11 +58,15 @@ private:
 	MeshInstance3D *mesh_instance = nullptr;
 	Area3D *contact_area = nullptr;
 	CollisionShape3D *contact_shape_node = nullptr;
+	CanvasLayer *underwater_layer = nullptr;
+	ColorRect *underwater_rect = nullptr;
 
 	Ref<PlaneMesh> plane_mesh;
 	Ref<BoxShape3D> box_shape;
 	Ref<Shader> water_shader;
 	Ref<ShaderMaterial> water_material;
+	Ref<Shader> underwater_shader;
+	Ref<ShaderMaterial> underwater_material;
 
 	// Dimensions & mesh
 	Vector2 water_size = Vector2(64.0f, 64.0f);
@@ -87,11 +93,17 @@ private:
 	float fresnel_power = 4.2f;
 	float sss_strength = 0.42f;
 
-	// Foam & Caustics
-	float shore_foam_depth = 0.85f;
-	float crest_foam_threshold = 0.55f;
-	float foam_intensity = 0.88f;
-	float caustics_strength = 0.32f;
+	// Foam & Caustics (subtle by default — no thick white collars)
+	float shore_foam_depth = 0.18f;
+	float crest_foam_threshold = 0.78f;
+	float foam_intensity = 0.12f;
+	float caustics_strength = 0.36f;
+
+	// Volumetric Underwater Immersion (when camera dives below wave surface)
+	bool underwater_effect_enabled = true;
+	float underwater_fog_density = 0.11f;
+	Color underwater_tint = Color(0.03f, 0.24f, 0.30f, 1.0f);
+	bool camera_underwater = false;
 
 	// Interactive surface deformation (ripples / wakes)
 	bool interactive_ripples_enabled = true;
@@ -119,6 +131,7 @@ private:
 	void _update_mesh_and_collider();
 	void _sync_shader_parameters();
 	void _upload_ripples_to_shader();
+	void _update_underwater_overlay();
 	void _on_area_body_entered(Node3D *p_body);
 	void _on_area_body_exited(Node3D *p_body);
 	void _step_water_interactions(double p_delta);
@@ -204,6 +217,18 @@ public:
 
 	void set_caustics_strength(float p_strength);
 	float get_caustics_strength() const { return caustics_strength; }
+
+	// Volumetric Underwater Immersion
+	void set_underwater_effect_enabled(bool p_enabled);
+	bool is_underwater_effect_enabled() const { return underwater_effect_enabled; }
+
+	void set_underwater_fog_density(float p_density);
+	float get_underwater_fog_density() const { return underwater_fog_density; }
+
+	void set_underwater_tint(const Color &p_tint);
+	Color get_underwater_tint() const { return underwater_tint; }
+
+	bool is_camera_underwater() const { return camera_underwater; }
 
 	// Interactive Deformation
 	void set_interactive_ripples_enabled(bool p_enabled);
