@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridNPCSchedule" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Daily NPC routines synchronized with HybridSkyWeather3D time and rain shelter.
+	</brief_description>
+	<description>
+		Evaluates active schedule entries by 24h clock and automatically switches to rain shelter during rain/storm weather.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

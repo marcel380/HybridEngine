@@ -1,0 +1,384 @@
+/**************************************************************************/
+/*  hybrid_core_systems.cpp                                               */
+/**************************************************************************/
+/*                         This file is part of:                          */
+/*                             HYBRID ENGINE                              */
+/**************************************************************************/
+
+#include "hybrid_core_systems.h"
+
+#include "core/input/input.h"
+#include "core/io/file_access.h"
+#include "core/io/json.h"
+#include "core/object/class_db.h"
+#include "core/os/time.h"
+
+// ======================== HybridEventBus (#66) ========================
+
+HybridEventBus::HybridEventBus() {
+	if (!singleton) {
+		singleton = this;
+	}
+}
+
+HybridEventBus::~HybridEventBus() {
+	if (singleton == this) {
+		singleton = nullptr;
+	}
+}
+
+void HybridEventBus::subscribe(const StringName &p_event, const Callable &p_callback) {
+	ERR_FAIL_COND(p_event == StringName() || !p_callback.is_valid());
+	if (!listeners[p_event].has(p_callback)) {
+		listeners[p_event].push_back(p_callback);
+	}
+}
+
+void HybridEventBus::unsubscribe(const StringName &p_event, const Callable &p_callback) {
+	if (listeners.has(p_event)) {
+		listeners[p_event].erase(p_callback);
+	}
+}
+
+int HybridEventBus::publish(const StringName &p_event, const Dictionary &p_payload) {
+	Dictionary rec;
+	rec["event"] = p_event;
+	rec["payload"] = p_payload.duplicate(true);
+	rec["time_ms"] = Time::get_singleton() ? int64_t(Time::get_singleton()->get_ticks_msec()) : int64_t(0);
+	history.push_back(rec);
+	if (history.size() > max_history) {
+		history.remove_at(0);
+	}
+
+	int delivered = 0;
+	if (listeners.has(p_event)) {
+		Vector<Callable> copy = listeners[p_event];
+		for (int i = 0; i < copy.size(); i++) {
+			if (copy[i].is_valid()) {
+				Variant args[1] = { p_payload };
+				const Variant *argptrs[1] = { &args[0] };
+				Variant ret;
+				Callable::CallError ce;
+				copy[i].callp(argptrs, 1, ret, ce);
+				if (ce.error == Callable::CallError::CALL_OK) {
+					delivered++;
+				}
+			}
+		}
+	}
+	emit_signal(SNAME("event_published"), p_event, p_payload);
+	return delivered;
+}
+
+Array HybridEventBus::get_history() const {
+	Array out;
+	for (int i = 0; i < history.size(); i++) {
+		out.push_back(history[i]);
+	}
+	return out;
+}
+
+void HybridEventBus::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("subscribe", "event", "callback"), &HybridEventBus::subscribe);
+	ClassDB::bind_method(D_METHOD("unsubscribe", "event", "callback"), &HybridEventBus::unsubscribe);
+	ClassDB::bind_method(D_METHOD("publish", "event", "payload"), &HybridEventBus::publish, DEFVAL(Dictionary()));
+	ClassDB::bind_method(D_METHOD("get_history"), &HybridEventBus::get_history);
+	ClassDB::bind_method(D_METHOD("clear_history"), &HybridEventBus::clear_history);
+
+	ADD_SIGNAL(MethodInfo("event_published", PropertyInfo(Variant::STRING_NAME, "event"), PropertyInfo(Variant::DICTIONARY, "payload")));
+}
+
+// ======================== HybridInputManager (#67) ========================
+
+HybridInputManager::HybridInputManager() {
+	if (!singleton) {
+		singleton = this;
+	}
+	_init_default_glyphs();
+}
+
+HybridInputManager::~HybridInputManager() {
+	if (singleton == this) {
+		singleton = nullptr;
+	}
+}
+
+void HybridInputManager::_init_default_glyphs() {
+	auto add = [&](const char *p_act, const char *p_kb, const char *p_xb, const char *p_ps, const char *p_sw) {
+		Dictionary g;
+		g[int(DEVICE_KEYBOARD_MOUSE)] = String(p_kb);
+		g[int(DEVICE_XBOX)] = String(p_xb);
+		g[int(DEVICE_PLAYSTATION)] = String(p_ps);
+		g[int(DEVICE_SWITCH)] = String(p_sw);
+		action_glyphs[StringName(p_act)] = g;
+	};
+	add("confirm", "key_e", "xbox_a", "ps_cross", "switch_b");
+	add("cancel", "key_esc", "xbox_b", "ps_circle", "switch_a");
+	add("attack", "mouse_left", "xbox_x", "ps_square", "switch_y");
+	add("dodge", "key_shift", "xbox_rb", "ps_r1", "switch_r");
+	add("jump", "key_space", "xbox_a", "ps_cross", "switch_b");
+}
+
+void HybridInputManager::set_active_device(int p_device_type) {
+	InputDeviceType next = InputDeviceType(CLAMP(p_device_type, int(DEVICE_KEYBOARD_MOUSE), int(DEVICE_SWITCH)));
+	if (next != active_device) {
+		active_device = next;
+		emit_signal(SNAME("device_changed"), int(active_device));
+	}
+}
+
+int HybridInputManager::detect_device_from_joy_name(const String &p_joy_name) {
+	String low = p_joy_name.to_lower();
+	if (low.contains("dualsense") || low.contains("dualshock") || low.contains("playstation") || low.contains("ps4") || low.contains("ps5")) {
+		set_active_device(DEVICE_PLAYSTATION);
+	} else if (low.contains("nintendo") || low.contains("switch") || low.contains("joy-con") || low.contains("pro controller")) {
+		set_active_device(DEVICE_SWITCH);
+	} else if (!low.is_empty()) {
+		set_active_device(DEVICE_XBOX);
+	} else {
+		set_active_device(DEVICE_KEYBOARD_MOUSE);
+	}
+	return int(active_device);
+}
+
+String HybridInputManager::get_action_icon_name(const StringName &p_action) const {
+	if (action_glyphs.has(p_action)) {
+		const Dictionary &g = action_glyphs[p_action];
+		if (g.has(int(active_device))) {
+			return String(g[int(active_device)]);
+		}
+	}
+	return String(p_action);
+}
+
+void HybridInputManager::remap_action_key(const StringName &p_action, int p_keycode) {
+	custom_key_bindings[p_action] = p_keycode;
+	emit_signal(SNAME("binding_changed"), p_action, p_keycode);
+}
+
+int HybridInputManager::get_action_key(const StringName &p_action) const {
+	return custom_key_bindings.has(p_action) ? custom_key_bindings[p_action] : 0;
+}
+
+Error HybridInputManager::save_bindings(const String &p_path) const {
+	Dictionary d;
+	for (const KeyValue<StringName, int> &E : custom_key_bindings) {
+		d[String(E.key)] = E.value;
+	}
+	Ref<FileAccess> f = FileAccess::open(p_path, FileAccess::WRITE);
+	ERR_FAIL_COND_V(f.is_null(), ERR_CANT_CREATE);
+	f->store_string(JSON::stringify(d, "\t"));
+	return OK;
+}
+
+Error HybridInputManager::load_bindings(const String &p_path) {
+	Ref<FileAccess> f = FileAccess::open(p_path, FileAccess::READ);
+	ERR_FAIL_COND_V(f.is_null(), ERR_FILE_NOT_FOUND);
+	Variant parsed = JSON::parse_string(f->get_as_text());
+	ERR_FAIL_COND_V(parsed.get_type() != Variant::DICTIONARY, ERR_INVALID_DATA);
+	Dictionary d = parsed;
+	Array ks = d.keys();
+	for (int i = 0; i < ks.size(); i++) {
+		custom_key_bindings[StringName(String(ks[i]))] = int(d[ks[i]]);
+	}
+	return OK;
+}
+
+void HybridInputManager::trigger_rumble(int p_device_id, float p_weak, float p_strong, float p_duration_sec) {
+	if (Input::get_singleton()) {
+		Input::get_singleton()->start_joy_vibration(p_device_id, CLAMP(p_weak, 0.0f, 1.0f), CLAMP(p_strong, 0.0f, 1.0f), MAX(0.0f, p_duration_sec));
+	}
+}
+
+void HybridInputManager::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("set_active_device", "device_type"), &HybridInputManager::set_active_device);
+	ClassDB::bind_method(D_METHOD("get_active_device"), &HybridInputManager::get_active_device);
+	ClassDB::bind_method(D_METHOD("detect_device_from_joy_name", "joy_name"), &HybridInputManager::detect_device_from_joy_name);
+	ClassDB::bind_method(D_METHOD("get_action_icon_name", "action"), &HybridInputManager::get_action_icon_name);
+	ClassDB::bind_method(D_METHOD("remap_action_key", "action", "keycode"), &HybridInputManager::remap_action_key);
+	ClassDB::bind_method(D_METHOD("get_action_key", "action"), &HybridInputManager::get_action_key);
+	ClassDB::bind_method(D_METHOD("save_bindings", "path"), &HybridInputManager::save_bindings);
+	ClassDB::bind_method(D_METHOD("load_bindings", "path"), &HybridInputManager::load_bindings);
+	ClassDB::bind_method(D_METHOD("trigger_rumble", "device_id", "weak", "strong", "duration_sec"), &HybridInputManager::trigger_rumble);
+
+	BIND_ENUM_CONSTANT(DEVICE_KEYBOARD_MOUSE);
+	BIND_ENUM_CONSTANT(DEVICE_XBOX);
+	BIND_ENUM_CONSTANT(DEVICE_PLAYSTATION);
+	BIND_ENUM_CONSTANT(DEVICE_SWITCH);
+
+	ADD_SIGNAL(MethodInfo("device_changed", PropertyInfo(Variant::INT, "device_type")));
+	ADD_SIGNAL(MethodInfo("binding_changed", PropertyInfo(Variant::STRING_NAME, "action"), PropertyInfo(Variant::INT, "keycode")));
+}
+
+// ======================== HybridLocalization (#68) ========================
+
+HybridLocalization::HybridLocalization() {
+	if (!singleton) {
+		singleton = this;
+	}
+}
+
+HybridLocalization::~HybridLocalization() {
+	if (singleton == this) {
+		singleton = nullptr;
+	}
+}
+
+void HybridLocalization::set_locale(const String &p_locale) {
+	if (!p_locale.is_empty() && p_locale != current_locale) {
+		current_locale = p_locale;
+		emit_signal(SNAME("locale_changed"), current_locale);
+	}
+}
+
+void HybridLocalization::register_translation(const String &p_locale, const StringName &p_key, const String &p_text) {
+	if (!locale_tables.has(p_locale)) {
+		locale_tables[p_locale] = Dictionary();
+	}
+	locale_tables[p_locale][String(p_key)] = p_text;
+}
+
+void HybridLocalization::register_locale_table(const String &p_locale, const Dictionary &p_entries) {
+	if (!locale_tables.has(p_locale)) {
+		locale_tables[p_locale] = Dictionary();
+	}
+	Array ks = p_entries.keys();
+	for (int i = 0; i < ks.size(); i++) {
+		locale_tables[p_locale][String(ks[i])] = String(p_entries[ks[i]]);
+	}
+}
+
+String HybridLocalization::tr_key(const StringName &p_key, const Dictionary &p_params) const {
+	String key_s = String(p_key);
+	String text = key_s;
+	if (locale_tables.has(current_locale) && locale_tables[current_locale].has(key_s)) {
+		text = String(locale_tables[current_locale][key_s]);
+	} else if (locale_tables.has("en") && locale_tables["en"].has(key_s)) {
+		text = String(locale_tables["en"][key_s]);
+	}
+	if (!p_params.is_empty()) {
+		Array ks = p_params.keys();
+		for (int i = 0; i < ks.size(); i++) {
+			text = text.replace("{" + String(ks[i]) + "}", String(p_params[ks[i]]));
+		}
+	}
+	return text;
+}
+
+void HybridLocalization::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("set_locale", "locale"), &HybridLocalization::set_locale);
+	ClassDB::bind_method(D_METHOD("get_locale"), &HybridLocalization::get_locale);
+	ClassDB::bind_method(D_METHOD("register_translation", "locale", "key", "text"), &HybridLocalization::register_translation);
+	ClassDB::bind_method(D_METHOD("register_locale_table", "locale", "entries"), &HybridLocalization::register_locale_table);
+	ClassDB::bind_method(D_METHOD("set_locale_font_path", "locale", "font_path"), &HybridLocalization::set_locale_font_path);
+	ClassDB::bind_method(D_METHOD("get_active_font_path"), &HybridLocalization::get_active_font_path);
+	ClassDB::bind_method(D_METHOD("set_locale_voice_dir", "locale", "dir"), &HybridLocalization::set_locale_voice_dir);
+	ClassDB::bind_method(D_METHOD("get_active_voice_dir"), &HybridLocalization::get_active_voice_dir);
+	ClassDB::bind_method(D_METHOD("tr_key", "key", "params"), &HybridLocalization::tr_key, DEFVAL(Dictionary()));
+
+	ADD_SIGNAL(MethodInfo("locale_changed", PropertyInfo(Variant::STRING, "new_locale")));
+}
+
+// ======================== HybridCoopSession (#69) ========================
+
+HybridCoopSession::~HybridCoopSession() {
+	leave_session();
+}
+
+Error HybridCoopSession::host_session(int p_port, int p_max_players) {
+	leave_session();
+	max_players = CLAMP(p_max_players, 1, 16);
+	ERR_FAIL_COND_V_MSG(!ClassDB::class_exists(SNAME("ENetMultiplayerPeer")), ERR_UNAVAILABLE, "HybridCoopSession: ENetMultiplayerPeer module is not enabled.");
+	Variant inst = ClassDB::instantiate(SNAME("ENetMultiplayerPeer"));
+	Ref<MultiplayerPeer> enet = inst;
+	ERR_FAIL_COND_V(enet.is_null(), ERR_CANT_CREATE);
+	Error err = Error(int(enet->call(SNAME("create_server"), p_port, max_players)));
+	if (err != OK) {
+		return err;
+	}
+	peer = enet;
+	is_host = true;
+	emit_signal(SNAME("session_started"), true, p_port);
+	return OK;
+}
+
+Error HybridCoopSession::join_session(const String &p_address, int p_port) {
+	leave_session();
+	ERR_FAIL_COND_V_MSG(!ClassDB::class_exists(SNAME("ENetMultiplayerPeer")), ERR_UNAVAILABLE, "HybridCoopSession: ENetMultiplayerPeer module is not enabled.");
+	Variant inst = ClassDB::instantiate(SNAME("ENetMultiplayerPeer"));
+	Ref<MultiplayerPeer> enet = inst;
+	ERR_FAIL_COND_V(enet.is_null(), ERR_CANT_CREATE);
+	Error err = Error(int(enet->call(SNAME("create_client"), p_address, p_port)));
+	if (err != OK) {
+		return err;
+	}
+	peer = enet;
+	is_host = false;
+	emit_signal(SNAME("session_started"), false, p_port);
+	return OK;
+}
+
+void HybridCoopSession::leave_session() {
+	if (peer.is_valid()) {
+		peer->close();
+		peer.unref();
+	}
+	is_host = false;
+	peer_positions.clear();
+}
+
+void HybridCoopSession::poll_session() {
+	if (peer.is_valid()) {
+		peer->poll();
+	}
+}
+
+bool HybridCoopSession::is_session_active() const {
+	return peer.is_valid() && peer->get_connection_status() != MultiplayerPeer::CONNECTION_DISCONNECTED;
+}
+
+int HybridCoopSession::get_connection_status() const {
+	return peer.is_valid() ? int(peer->get_connection_status()) : int(MultiplayerPeer::CONNECTION_DISCONNECTED);
+}
+
+int HybridCoopSession::get_unique_id() const {
+	return peer.is_valid() ? peer->get_unique_id() : 0;
+}
+
+void HybridCoopSession::update_peer_position(int p_peer_id, const Vector3 &p_pos) {
+	peer_positions[p_peer_id] = p_pos;
+}
+
+PackedInt32Array HybridCoopSession::get_peers_in_interest_radius(int p_observer_peer_id, float p_radius_override) const {
+	PackedInt32Array out;
+	if (!peer_positions.has(p_observer_peer_id)) {
+		return out;
+	}
+	Vector3 origin = peer_positions[p_observer_peer_id];
+	float r = (p_radius_override > 0.0f) ? p_radius_override : interest_radius;
+	float r_sq = r * r;
+	for (const KeyValue<int, Vector3> &E : peer_positions) {
+		if (E.key != p_observer_peer_id && float(origin.distance_squared_to(E.value)) <= r_sq) {
+			out.push_back(E.key);
+		}
+	}
+	return out;
+}
+
+void HybridCoopSession::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("host_session", "port", "max_players"), &HybridCoopSession::host_session, DEFVAL(27845), DEFVAL(4));
+	ClassDB::bind_method(D_METHOD("join_session", "address", "port"), &HybridCoopSession::join_session, DEFVAL("127.0.0.1"), DEFVAL(27845));
+	ClassDB::bind_method(D_METHOD("leave_session"), &HybridCoopSession::leave_session);
+	ClassDB::bind_method(D_METHOD("poll_session"), &HybridCoopSession::poll_session);
+	ClassDB::bind_method(D_METHOD("is_session_active"), &HybridCoopSession::is_session_active);
+	ClassDB::bind_method(D_METHOD("is_session_host"), &HybridCoopSession::is_session_host);
+	ClassDB::bind_method(D_METHOD("get_connection_status"), &HybridCoopSession::get_connection_status);
+	ClassDB::bind_method(D_METHOD("get_unique_id"), &HybridCoopSession::get_unique_id);
+	ClassDB::bind_method(D_METHOD("set_interest_radius", "radius"), &HybridCoopSession::set_interest_radius);
+	ClassDB::bind_method(D_METHOD("get_interest_radius"), &HybridCoopSession::get_interest_radius);
+	ClassDB::bind_method(D_METHOD("update_peer_position", "peer_id", "position"), &HybridCoopSession::update_peer_position);
+	ClassDB::bind_method(D_METHOD("get_peers_in_interest_radius", "observer_peer_id", "radius_override"), &HybridCoopSession::get_peers_in_interest_radius, DEFVAL(-1.0f));
+
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "interest_radius", PROPERTY_HINT_RANGE, "10.0,2000.0,5.0,suffix:m"), "set_interest_radius", "get_interest_radius");
+	ADD_SIGNAL(MethodInfo("session_started", PropertyInfo(Variant::BOOL, "is_host"), PropertyInfo(Variant::INT, "port")));
+}

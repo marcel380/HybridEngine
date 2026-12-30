@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridInputManager" inherits="Object" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Hot-swap multi-controller input manager, UI icon provider and remapping.
+	</brief_description>
+	<description>
+		Detects Keyboard/Mouse, Xbox, PlayStation and Switch controllers, provides action glyph names, persists remaps and triggers haptics.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

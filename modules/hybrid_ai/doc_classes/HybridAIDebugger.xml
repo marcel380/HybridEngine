@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridAIDebugger" inherits="CanvasLayer" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Live HUD debugger overlay for HybridAI systems.
+	</brief_description>
+	<description>
+		Displays active Behavior Trees, alert sensors, crowd agent counts and active squad attack tokens.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

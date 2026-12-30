@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridLocalization" inherits="Object" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Hot-swap localization singleton for text, fonts and voice directories.
+	</brief_description>
+	<description>
+		Switches active language (es/en/fr/ja) at runtime without restart, resolving parameterized keys and locale assets.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

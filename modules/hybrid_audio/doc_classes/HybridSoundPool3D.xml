@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridSoundPool3D" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Distance and priority-culled 3D voice pool.
+	</brief_description>
+	<description>
+		Enforces a strict maximum simultaneous 3D voice budget by culling or stealing lowest-priority distant voices.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

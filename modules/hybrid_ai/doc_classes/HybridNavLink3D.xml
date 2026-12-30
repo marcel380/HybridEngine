@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridNavLink3D" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Off-mesh navigation link for jump, climb, door and swim transitions.
+	</brief_description>
+	<description>
+		Defines directional or bidirectional traversal links filtered by agent capability bitmasks.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

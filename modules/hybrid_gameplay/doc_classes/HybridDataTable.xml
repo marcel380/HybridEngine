@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridDataTable" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Typed data table resource with O(1) ID lookup and CSV/JSON import/export.
+	</brief_description>
+	<description>
+		Stores structured rows indexed by ID with automatic type inference, CSV/JSON serialization and source hot-reload.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridUtilityAI" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Curve-scored Utility AI for party companions and tactical decision making.
+	</brief_description>
+	<description>
+		Scores candidate actions using linear, quadratic, logistic and step response curves over contextual inputs.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

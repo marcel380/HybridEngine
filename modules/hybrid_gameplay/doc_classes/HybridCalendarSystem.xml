@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridCalendarSystem" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Game calendar with seasons, day phases and scheduled events.
+	</brief_description>
+	<description>
+		Tracks year, day, weekday, season, 5 day phases and daily events synchronized with HybridSkyWeather3D.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

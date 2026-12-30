@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridReverbZone3D" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		3D reverb volume with priority and smooth distance blending.
+	</brief_description>
+	<description>
+		Blends Forest, Interior, Cave and Cathedral reverb presets seamlessly by position and blend distance.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridInventory" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Modular slot/weight inventory with auto-stacking, equipment sockets and crafting.
+	</brief_description>
+	<description>
+		Supports category filtering, 3D equipment socket metadata and recipe-based crafting.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridAcousticEngine" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Raycast acoustic occlusion and automatic underwater low-pass engine.
+	</brief_description>
+	<description>
+		Computes line-of-sight audio occlusion via physics raycasts and applies underwater low-pass filtering from HybridWater3D.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

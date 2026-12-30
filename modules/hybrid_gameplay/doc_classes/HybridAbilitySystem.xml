@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridAbilitySystem" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Gameplay Ability System with gameplay tags, resource costs and cooldowns.
+	</brief_description>
+	<description>
+		Gates ability activation by required/blocked tags, HybridAttributeSet resource costs and active cooldown timers.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

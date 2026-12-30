@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridAmbientSoundscape" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Weather/time dynamic ambient soundscape and quick audio mix profiles.
+	</brief_description>
+	<description>
+		Drives wind, rain, thunder, birds and crickets from HybridSkyWeather3D and exposes Headphones 3D, Speakers and Night Mode mix presets.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

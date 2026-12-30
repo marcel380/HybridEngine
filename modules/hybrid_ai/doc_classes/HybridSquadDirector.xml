@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridSquadDirector" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Tactical enemy squad coordinator with attack tokens and flank ring positioning.
+	</brief_description>
+	<description>
+		Enforces a configurable limit of simultaneous attackers while assigning flanking ring positions to remaining squad members.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

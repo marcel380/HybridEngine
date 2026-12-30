@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridEventBus" inherits="Object" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Decoupled typed event bus singleton with debug history.
+	</brief_description>
+	<description>
+		Routes named dictionary events to subscribed Callables while recording recent events for debugging.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

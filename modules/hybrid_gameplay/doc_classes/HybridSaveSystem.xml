@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridSaveSystem" inherits="Object" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Universal multi-slot save singleton with atomic writes, SHA-256 integrity and async saves.
+	</brief_description>
+	<description>
+		Writes slots atomically (temp -> flush -> rename), verifies payload checksums, stores metadata/thumbnails and supports WorkerThreadPool async saves.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

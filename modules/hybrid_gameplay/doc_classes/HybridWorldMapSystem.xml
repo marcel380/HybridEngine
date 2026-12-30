@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridWorldMapSystem" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		World map heightmap capture, persistent fog-of-war, pins and fast travel.
+	</brief_description>
+	<description>
+		Tracks explorable world fog, map pins, top-down terrain capture and fast travel coordinated with streaming and floating origin.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

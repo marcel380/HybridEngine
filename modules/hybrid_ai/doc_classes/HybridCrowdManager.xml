@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridCrowdManager" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		RVO2/ORCA-style native C++ crowd collision avoidance for living cities.
+	</brief_description>
+	<description>
+		Simulates dozens to hundreds of city NPCs with predictive reciprocal velocity obstacle avoidance and zero-overlap separation.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

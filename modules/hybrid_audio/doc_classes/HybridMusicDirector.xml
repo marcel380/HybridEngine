@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridMusicDirector" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Interactive multi-stem music director with beat/bar quantized crossfades.
+	</brief_description>
+	<description>
+		Synchronizes musical stems (Exploration, Tension, Combat, Boss, Night) and schedules click-free transitions quantized to musical bars.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

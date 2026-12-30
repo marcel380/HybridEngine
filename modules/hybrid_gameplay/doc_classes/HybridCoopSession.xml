@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridCoopSession" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Simplified 1-4 player ENet co-op session with distance interest management.
+	</brief_description>
+	<description>
+		Hosts and joins local/LAN ENet sessions and filters replicated peer lists by interest radius.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

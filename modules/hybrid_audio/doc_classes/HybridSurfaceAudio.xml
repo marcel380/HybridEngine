@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridSurfaceAudio" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Automatic footstep and impact surface audio resolver.
+	</brief_description>
+	<description>
+		Selects surface sound IDs from HybridWater3D, collider metadata and HybridTerrain3D slope/snow state.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

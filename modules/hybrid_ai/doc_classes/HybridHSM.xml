@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridHSM" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Hierarchical State Machine for structured AI and gameplay state nesting.
+	</brief_description>
+	<description>
+		Tracks parent-child state hierarchies and emits clean state_changed transitions.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

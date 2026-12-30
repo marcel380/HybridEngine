@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridDialogueGraph" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Branching dialogue graph resource with expressions, conditions and events.
+	</brief_description>
+	<description>
+		Defines conversation nodes, speakers, facial expression cues, conditional choices and event triggers.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

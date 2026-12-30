@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridBehaviorTree" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Native C++ Behavior Tree with Blackboard, Cooldowns, Decorators and Parallel execution.
+	</brief_description>
+	<description>
+		Provides fast native Behavior Tree evaluation (Selector, Sequence, Parallel, Inverter, Cooldown, Repeater, Condition, Action) with an integrated Blackboard and lightweight editor panel.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

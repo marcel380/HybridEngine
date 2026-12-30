@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridAttributeSet" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Gameplay Attribute Set with base values and stackable/timed modifiers.
+	</brief_description>
+	<description>
+		Computes clamped attribute values from base stats plus permanent or timed additive/multiplicative buffs and debuffs.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridQuestManager" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Main and side quest tracker with progressive objectives and 3D markers.
+	</brief_description>
+	<description>
+		Manages quest lifecycle, objective counters (talk, defeat, collect, reach zone), active 3D markers and rewards.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

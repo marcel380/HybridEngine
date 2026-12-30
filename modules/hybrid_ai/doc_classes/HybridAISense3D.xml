@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridAISense3D" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		3D AI vision cone with raycast occlusion, hearing radius, suspicion meter and memory.
+	</brief_description>
+	<description>
+		Evaluates FOV, physics line-of-sight occlusion, auditory events, suspicion 0..1 accumulation and last known target position.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>
