@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridVHACDHelper" inherits="RefCounted" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Calibrated VHACD convex decomposition presets (Low, Medium, High) for complex 3D collision meshes.
+	</brief_description>
+	<description>
+		Wraps MeshConvexDecompositionSettings and Mesh.convex_decompose for optimal Jolt performance.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

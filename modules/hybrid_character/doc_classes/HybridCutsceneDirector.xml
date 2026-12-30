@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridCutsceneDirector" inherits="Node" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Unified timeline director for camera cuts, dialogue cues, facial cues, and Persona-style UI wipe transitions.
+	</brief_description>
+	<description>
+		Supports play, pause, and instant cutscene skipping.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

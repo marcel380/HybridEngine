@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridGravityVolume3D" inherits="Node3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Priority-based spatial gravity volume supporting directional, spherical planetoid, and zero-G fields.
+	</brief_description>
+	<description>
+		Integrates with HybridLocomotionController3D and custom physics bodies.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

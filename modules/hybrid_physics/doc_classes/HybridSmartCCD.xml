@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridSmartCCD" inherits="Node" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Automatic Continuous Collision Detection controller enabling CCD on RigidBody3D nodes above speed_threshold.
+	</brief_description>
+	<description>
+		Prevents high-speed projectile tunneling without global CCD overhead.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

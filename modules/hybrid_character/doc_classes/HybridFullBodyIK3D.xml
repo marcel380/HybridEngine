@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridFullBodyIK3D" inherits="Node3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Native full-body IK solver with Foot IK on slopes/stairs, Hand IK, and angular-clamped Look-At IK.
+	</brief_description>
+	<description>
+		Drives Skeleton3D limbs analytically with pelvis drop compensation and soft head tracking.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

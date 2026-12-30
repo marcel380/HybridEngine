@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridPhysicsDebugger" inherits="CanvasLayer" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Toggleable runtime physics overlay displaying active/sleeping bodies, combat boxes, SpringBones, and collision pairs.
+	</brief_description>
+	<description>
+		Designed for rapid gameplay and physics diagnostics.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

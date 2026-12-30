@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridRope3D" inherits="Node3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Lightweight PBD rope and chain simulator with RigidBody3D/Node3D start and end anchors.
+	</brief_description>
+	<description>
+		Suitable for cables, hanging chains, and suspension bridges.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

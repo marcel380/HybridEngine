@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridCloth3D" inherits="Node3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Lightweight Position-Based Dynamics (PBD) cloth simulator for flags, banners, and tarps.
+	</brief_description>
+	<description>
+		Updates an ArrayMesh each frame under wind and gravity with configurable pinned vertices.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridVRMImporter" inherits="RefCounted" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Native VRM 0.x and 1.0 importer mapping MToon to HybridToonMaterial, blendshapes, and HybridSpringBone3D chains.
+	</brief_description>
+	<description>
+		Parses GLB/VRM metadata and automatically builds stylized characters ready for Hybrid Engine 3.0.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridVehicle3D" inherits="RigidBody3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Stable Jolt 3D controller for raycast-suspended wheeled vehicles, terrestrial mounts, and HybridWater3D boats.
+	</brief_description>
+	<description>
+		Includes anti-roll stabilization, lateral grip, and multi-point hull buoyancy for watercraft.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

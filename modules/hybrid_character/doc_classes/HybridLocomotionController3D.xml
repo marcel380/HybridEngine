@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridLocomotionController3D" inherits="Node" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Open-world CharacterBody3D locomotion states: sprint, dodge i-frames, wall climbing, gliding, swimming, diving, and parkour.
+	</brief_description>
+	<description>
+		Integrates stamina management, surface raycast climbing, wind gliding, and HybridWater3D swimming.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

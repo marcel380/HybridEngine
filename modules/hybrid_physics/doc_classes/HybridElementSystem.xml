@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridElementSystem" inherits="Object" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Engine singleton managing systemic elemental chemistry and customizable reaction matrices.
+	</brief_description>
+	<description>
+		Evaluates Pyro, Hydro, Cryo, Electro, Anemo, Dendro, and Geo reactions such as Vaporize, Freeze, Overload, Burn, and ElectroCharged.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

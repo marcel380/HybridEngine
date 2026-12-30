@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridActiveRagdoll3D" inherits="Node3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		PD-spring active ragdoll blending Skeleton3D animation with PhysicalBoneSimulator3D.
+	</brief_description>
+	<description>
+		Supports physics_weight 0..1, hit ragdoll impulses, and smooth animated recovery.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

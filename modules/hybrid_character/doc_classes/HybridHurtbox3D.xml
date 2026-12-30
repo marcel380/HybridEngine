@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridHurtbox3D" inherits="Area3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Combat damage receiver with invulnerability frames (i-frames) and damage multipliers.
+	</brief_description>
+	<description>
+		Emits damage_received signals with knockback, hitstop, and elemental metadata.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

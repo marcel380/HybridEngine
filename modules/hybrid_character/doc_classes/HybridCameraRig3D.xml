@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridCameraRig3D" inherits="Node3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Smart multi-mode 3D camera rig with wall anti-clipping, dynamic Lock-On, dialogue framing, and camera shake.
+	</brief_description>
+	<description>
+		Transitions smoothly between Third Person, Lock-On, Turn-Based/Dialogue, and First Person modes.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

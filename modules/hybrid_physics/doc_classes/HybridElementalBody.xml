@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridElementalBody" inherits="Node3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Component attaching elemental aura, flammability, conductivity, and freeze/burn states to any 3D actor.
+	</brief_description>
+	<description>
+		Triggers HybridElementSystem reactions automatically when incoming elements interact with an active aura.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

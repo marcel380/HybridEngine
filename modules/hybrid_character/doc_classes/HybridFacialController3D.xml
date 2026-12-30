@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridFacialController3D" inherits="Node3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		ARKit/VRM expression blender with natural auto-blink and real-time audio envelope Lip-Sync visemes.
+	</brief_description>
+	<description>
+		Drives MeshInstance3D blendshapes for emotions and A/E/I/O/U lip-sync visemes.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

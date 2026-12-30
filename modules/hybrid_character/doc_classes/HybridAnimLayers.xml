@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridAnimLayers" inherits="Node" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Simplified bone-masked animation layer controller over AnimationTree and AnimationPlayer.
+	</brief_description>
+	<description>
+		Provides BaseLocomotion, UpperBodyAction, AdditiveHit, and Facial layers out of the box.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

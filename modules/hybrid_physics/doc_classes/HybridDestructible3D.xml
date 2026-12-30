@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridDestructible3D" inherits="Node3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Fractured destruction node spawning radial RigidBody3D debris with a strict global fragment budget.
+	</brief_description>
+	<description>
+		Replaces intact visuals upon reaching damage threshold and recycles/expires debris cleanly without node leaks.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

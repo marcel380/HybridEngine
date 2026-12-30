@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridCombatKit" inherits="Node" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Combat game-feel manager providing configurable hitstop micro-pauses, combo windows, and cancel windows.
+	</brief_description>
+	<description>
+		Safely restores Engine time_scale after hitstop even on node exit.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>
