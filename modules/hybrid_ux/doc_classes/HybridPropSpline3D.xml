@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridPropSpline3D" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Universal spline prop placer along Path3D or point lists with spacing, offset, and terrain snapping.
+	</brief_description>
+	<description>
+		Places fences, lampposts, walls, or arbitrary scenes/meshes along a [Path3D] or control points with automatic spacing, lateral offset, tangent alignment, and [HybridTerrain3D] height projection.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

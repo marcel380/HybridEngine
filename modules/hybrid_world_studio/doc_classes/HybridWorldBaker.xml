@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridWorldBaker" inherits="Object" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Parallel incremental chunk baker generating terrain chunks, foliage estimates, streaming manifests, and minimaps.
+	</brief_description>
+	<description>
+		Evaluates only dirty chunks of a [HybridWorldBlueprint] across [WorkerThreadPool], emitting Zstd-compressed chunk binaries, a [HybridWorldStreamer3D] manifest, and a top-down world minimap PNG.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

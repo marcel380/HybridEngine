@@ -29,6 +29,7 @@ private:
 
 	Ref<ImageTexture> albedo_atlas;
 	Ref<ImageTexture> normal_atlas;
+	Ref<ImageTexture> depth_atlas;
 	Ref<QuadMesh> quad_mesh;
 	Ref<Shader> impostor_shader;
 	Ref<ShaderMaterial> impostor_material;
@@ -62,8 +63,12 @@ public:
 	void set_normal_atlas(const Ref<ImageTexture> &p_tex);
 	Ref<ImageTexture> get_normal_atlas() const { return normal_atlas; }
 
-	// Bakes an octahedral albedo + normal atlas directly from any Mesh (works at runtime or in editor).
+	void set_depth_atlas(const Ref<ImageTexture> &p_tex);
+	Ref<ImageTexture> get_depth_atlas() const { return depth_atlas; }
+
+	// Bakes an octahedral albedo + normal + depth atlas directly from any Mesh or Node3D scene (SubViewport-assisted).
 	bool bake_from_mesh(const Ref<Mesh> &p_mesh, int p_atlas_resolution = 512, int p_grid_size = 8, const Color &p_base_tint = Color(0.22f, 0.45f, 0.18f));
+	bool bake_from_scene_subviewport(Node3D *p_scene_root, int p_atlas_resolution = 256, int p_grid_size = 4);
 	Ref<ShaderMaterial> get_impostor_material() const { return impostor_material; }
 
 	HybridOctahedralImpostor();

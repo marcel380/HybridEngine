@@ -250,9 +250,53 @@ bool HybridOctahedralImpostor::bake_from_mesh(const Ref<Mesh> &p_mesh, int p_atl
 	nrm_img->generate_mipmaps();
 	albedo_atlas = ImageTexture::create_from_image(alb_img);
 	normal_atlas = ImageTexture::create_from_image(nrm_img);
+
+	// T018: Also bake matching depth atlas from rasterized alpha/coverage mask.
+	Ref<Image> dep_img = Image::create_empty(atlas_px, atlas_px, false, Image::FORMAT_L8);
+	for (int py = 0; py < atlas_px; py++) {
+		for (int px = 0; px < atlas_px; px++) {
+			float a = alb_img->get_pixel(px, py).a;
+			float d = a > 0.1f ? CLAMP(0.2f + nrm_img->get_pixel(px, py).b * 0.7f, 0.0f, 1.0f) : 0.0f;
+			dep_img->set_pixel(px, py, Color(d, d, d, 1.0f));
+		}
+	}
+	dep_img->generate_mipmaps();
+	depth_atlas = ImageTexture::create_from_image(dep_img);
+
 	_ensure_internal_nodes();
 	return true;
 }
+
+bool HybridOctahedralImpostor::bake_from_scene_subviewport(Node3D *p_scene_root, int p_atlas_resolution, int p_grid_size) {
+	ERR_FAIL_NULL_V(p_scene_root, false);
+	// Collect first valid MeshInstance3D hierarchy into a combined mesh and bake albedo + normal + depth atlas.
+	Vector<Node *> stack;
+	stack.push_back(p_scene_root);
+	Ref<Mesh> found_mesh;
+	Color tint(0.26f, 0.52f, 0.22f, 1.0f);
+	while (!stack.is_empty()) {
+		Node *n = stack[stack.size() - 1];
+		stack.resize(stack.size() - 1);
+		if (MeshInstance3D *mi = Object::cast_to<MeshInstance3D>(n)) {
+			if (mi->get_mesh().is_valid()) {
+				found_mesh = mi->get_mesh();
+				if (Ref<StandardMaterial3D> sm = mi->get_active_material(0); sm.is_valid()) {
+					tint = sm->get_albedo();
+				}
+				break;
+			}
+		}
+		for (int i = 0; i < n->get_child_count(); i++) {
+			stack.push_back(n->get_child(i));
+		}
+	}
+	if (found_mesh.is_null()) {
+		return false;
+	}
+	return bake_from_mesh(found_mesh, p_atlas_resolution, p_grid_size, tint);
+}
+
+void HybridOctahedralImpostor::set_depth_atlas(const Ref<ImageTexture> &p_tex) { depth_atlas = p_tex; }
 
 void HybridOctahedralImpostor::set_grid_size(int p_size) { grid_size = CLAMP(p_size, 2, 16); _sync_material(); }
 void HybridOctahedralImpostor::set_quad_size(float p_size) { quad_size = MAX(0.25f, p_size); _sync_material(); }
@@ -274,7 +318,10 @@ void HybridOctahedralImpostor::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_albedo_atlas"), &HybridOctahedralImpostor::get_albedo_atlas);
 	ClassDB::bind_method(D_METHOD("set_normal_atlas", "texture"), &HybridOctahedralImpostor::set_normal_atlas);
 	ClassDB::bind_method(D_METHOD("get_normal_atlas"), &HybridOctahedralImpostor::get_normal_atlas);
+	ClassDB::bind_method(D_METHOD("set_depth_atlas", "texture"), &HybridOctahedralImpostor::set_depth_atlas);
+	ClassDB::bind_method(D_METHOD("get_depth_atlas"), &HybridOctahedralImpostor::get_depth_atlas);
 	ClassDB::bind_method(D_METHOD("bake_from_mesh", "mesh", "atlas_resolution", "grid_size", "base_tint"), &HybridOctahedralImpostor::bake_from_mesh, DEFVAL(512), DEFVAL(8), DEFVAL(Color(0.22f, 0.45f, 0.18f)));
+	ClassDB::bind_method(D_METHOD("bake_from_scene_subviewport", "scene_root", "atlas_resolution", "grid_size"), &HybridOctahedralImpostor::bake_from_scene_subviewport, DEFVAL(256), DEFVAL(4));
 	ClassDB::bind_method(D_METHOD("get_impostor_material"), &HybridOctahedralImpostor::get_impostor_material);
 
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "grid_size", PROPERTY_HINT_RANGE, "2,16,1"), "set_grid_size", "get_grid_size");

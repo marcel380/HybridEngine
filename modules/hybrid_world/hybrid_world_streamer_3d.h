@@ -133,6 +133,9 @@ public:
 
 	Error load_manifest(const String &p_path);
 	Error save_manifest(const String &p_path) const;
+	// T016: Zstd-compressed manifest persistence (>= 50% disk reduction).
+	Dictionary save_manifest_compressed(const String &p_path) const;
+	Error load_manifest_compressed(const String &p_path);
 
 	void register_physics_body(RigidBody3D *p_body);
 	void unregister_physics_body(RigidBody3D *p_body);

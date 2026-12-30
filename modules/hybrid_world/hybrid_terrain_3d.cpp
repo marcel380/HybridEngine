@@ -10,6 +10,10 @@
 #ifndef _3D_DISABLED
 
 #include "core/config/engine.h"
+#include "core/config/project_settings.h"
+#include "core/io/compression.h"
+#include "core/io/dir_access.h"
+#include "core/io/file_access.h"
 #include "core/math/math_funcs.h"
 #include "core/object/class_db.h"
 #include "scene/3d/camera_3d.h"
@@ -18,6 +22,7 @@
 #include "scene/3d/physics/static_body_3d.h"
 #include "scene/main/viewport.h"
 #include "scene/resources/3d/height_map_shape_3d.h"
+#include "scene/resources/surface_tool.h"
 
 namespace hybrid_terrain_detail {
 
@@ -991,6 +996,327 @@ Ref<Texture2D> HybridTerrain3D::get_layer_texture(int p_layer) const {
 	return layer_textures[p_layer];
 }
 
+// ======================== T011 GPU Clipmap with Geomorphing ========================
+
+static const char *HYBRID_CLIPMAP_SHADER_CODE = R"GODOT(
+shader_type spatial;
+render_mode cull_back, diffuse_burley, specular_schlick_ggx;
+
+uniform sampler2D u_heightmap : filter_linear, repeat_disable;
+uniform vec2 u_world_size_xz = vec2(256.0, 256.0);
+uniform float u_geomorph_blend = 0.25;
+uniform float u_ring_scale = 1.0;
+uniform float u_ring_outer = 128.0;
+uniform vec4 u_grass_color : source_color = vec4(0.24, 0.48, 0.19, 1.0);
+uniform vec4 u_rock_color : source_color = vec4(0.42, 0.40, 0.37, 1.0);
+uniform vec4 u_snow_color : source_color = vec4(0.92, 0.94, 0.97, 1.0);
+
+varying vec3 v_wpos;
+varying vec3 v_wnorm;
+
+float sample_h(vec2 xz) {
+	vec2 uv = clamp((xz + u_world_size_xz * 0.5) / max(u_world_size_xz, vec2(1.0)), vec2(0.0), vec2(1.0));
+	return textureLod(u_heightmap, uv, 0.0).r;
+}
+
+void vertex() {
+	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	// Geomorph factor smoothly blends fine vertex height with coarse neighbor average near ring outer edge.
+	float dist_edge = max(abs(wp.x), abs(wp.z)) / max(1.0, u_ring_outer);
+	float morph = smoothstep(1.0 - u_geomorph_blend, 1.0, dist_edge);
+	float h_fine = sample_h(wp.xz);
+	float h_coarse = 0.5 * (sample_h(wp.xz + vec2(u_ring_scale, 0.0)) + sample_h(wp.xz - vec2(u_ring_scale, 0.0)));
+	float h = mix(h_fine, h_coarse, morph);
+	VERTEX.y = h;
+	wp.y = h;
+
+	float eps = max(1.0, u_ring_scale);
+	float hl = sample_h(wp.xz - vec2(eps, 0.0));
+	float hr = sample_h(wp.xz + vec2(eps, 0.0));
+	float hd = sample_h(wp.xz - vec2(0.0, eps));
+	float hu = sample_h(wp.xz + vec2(0.0, eps));
+	vec3 n = normalize(vec3(hl - hr, 2.0 * eps, hd - hu));
+	NORMAL = n;
+	v_wpos = wp;
+	v_wnorm = n;
+}
+
+void fragment() {
+	float slope = 1.0 - clamp(v_wnorm.y, 0.0, 1.0);
+	vec3 col = mix(u_grass_color.rgb, u_rock_color.rgb, smoothstep(0.22, 0.55, slope));
+	col = mix(col, u_snow_color.rgb, smoothstep(22.0, 38.0, v_wpos.y));
+	ALBEDO = col;
+	ROUGHNESS = 0.85;
+}
+)GODOT";
+
+void HybridTerrain3D::_clear_clipmap_nodes() {
+	for (uint32_t i = 0; i < clipmap_ring_nodes.size(); i++) {
+		if (clipmap_ring_nodes[i]) {
+			if (clipmap_ring_nodes[i]->get_parent() == this) {
+				remove_child(clipmap_ring_nodes[i]);
+			}
+			memdelete(clipmap_ring_nodes[i]);
+		}
+	}
+	clipmap_ring_nodes.clear();
+	clipmap_total_vertices = 0;
+}
+
+void HybridTerrain3D::_upload_gpu_heightmap() {
+	if (grid_w <= 0 || grid_d <= 0 || heights.is_empty()) {
+		_allocate_grid();
+	}
+	Ref<Image> hm = Image::create_empty(grid_w, grid_d, false, Image::FORMAT_RF);
+	for (int z = 0; z < grid_d; z++) {
+		for (int x = 0; x < grid_w; x++) {
+			float h = heights[_grid_index(x, z)];
+			hm->set_pixel(x, z, Color(h, 0.0f, 0.0f, 1.0f));
+		}
+	}
+	gpu_heightmap_texture = ImageTexture::create_from_image(hm);
+}
+
+void HybridTerrain3D::set_clipmap_enabled(bool p_enabled) {
+	clipmap_enabled = p_enabled;
+	if (clipmap_enabled) {
+		rebuild_clipmap_rings();
+	} else {
+		_clear_clipmap_nodes();
+	}
+}
+
+void HybridTerrain3D::set_clipmap_rings(int p_rings) {
+	clipmap_rings = CLAMP(p_rings, 2, 6);
+	if (clipmap_enabled) {
+		rebuild_clipmap_rings();
+	}
+}
+
+void HybridTerrain3D::rebuild_clipmap_rings() {
+	_clear_clipmap_nodes();
+	_upload_gpu_heightmap();
+
+	if (clipmap_shader.is_null()) {
+		clipmap_shader.instantiate();
+		clipmap_shader->set_code(String::utf8(HYBRID_CLIPMAP_SHADER_CODE));
+	}
+	if (clipmap_material.is_null()) {
+		clipmap_material.instantiate();
+		clipmap_material->set_shader(clipmap_shader);
+	}
+	float world_w = float(chunks_x) * float(chunk_world_size);
+	float world_d = float(chunks_z) * float(chunk_world_size);
+	clipmap_material->set_shader_parameter(SNAME("u_heightmap"), gpu_heightmap_texture);
+	clipmap_material->set_shader_parameter(SNAME("u_world_size_xz"), Vector2(world_w, world_d));
+	clipmap_material->set_shader_parameter(SNAME("u_geomorph_blend"), geomorph_blend_width);
+
+	// Hide standard chunk meshes while GPU clipmap rings are active so there is zero z-fighting.
+	for (uint32_t i = 0; i < chunks.size(); i++) {
+		if (chunks[i].mesh_instance) {
+			chunks[i].mesh_instance->set_visible(false);
+		}
+	}
+
+	const int ring_grid = 24; // 24x24 cells per concentric clipmap ring.
+	const int half_n = ring_grid / 2;
+	float base_step = MAX(1.0f, float(chunk_world_size) / 16.0f);
+
+	for (int r = 0; r < clipmap_rings; r++) {
+		float step = base_step * float(1 << r);
+		int inner_hole = (r == 0) ? 0 : (half_n / 2);
+
+		Ref<SurfaceTool> st;
+		st.instantiate();
+		st->begin(Mesh::PRIMITIVE_TRIANGLES);
+		int vcount = 0;
+
+		for (int gz = -half_n; gz < half_n; gz++) {
+			for (int gx = -half_n; gx < half_n; gx++) {
+				if (r > 0 && gx >= -inner_hole && gx < inner_hole && gz >= -inner_hole && gz < inner_hole) {
+					continue; // Cut inner hollow covered by finer ring r-1.
+				}
+				float x0 = float(gx) * step;
+				float z0 = float(gz) * step;
+				float x1 = x0 + step;
+				float z1 = z0 + step;
+				Vector3 p00(x0, 0.0f, z0);
+				Vector3 p10(x1, 0.0f, z0);
+				Vector3 p01(x0, 0.0f, z1);
+				Vector3 p11(x1, 0.0f, z1);
+				st->set_normal(Vector3(0, 1, 0));
+				st->add_vertex(p00);
+				st->add_vertex(p10);
+				st->add_vertex(p11);
+				st->add_vertex(p00);
+				st->add_vertex(p11);
+				st->add_vertex(p01);
+				vcount += 6;
+			}
+		}
+
+		Ref<ArrayMesh> rmesh = st->commit();
+		clipmap_total_vertices += vcount;
+
+		Ref<ShaderMaterial> rmat = clipmap_material->duplicate();
+		rmat->set_shader_parameter(SNAME("u_ring_scale"), step);
+		rmat->set_shader_parameter(SNAME("u_ring_outer"), float(half_n) * step);
+
+		MeshInstance3D *mi = memnew(MeshInstance3D);
+		mi->set_name(vformat("_ClipmapRing_%d", r));
+		mi->set_mesh(rmesh);
+		mi->set_material_override(rmat);
+		add_child(mi);
+		clipmap_ring_nodes.push_back(mi);
+	}
+}
+
+Dictionary HybridTerrain3D::get_clipmap_stats() const {
+	Dictionary d;
+	d["clipmap_enabled"] = clipmap_enabled;
+	d["rings"] = int(clipmap_ring_nodes.size());
+	d["vertex_count"] = clipmap_total_vertices;
+	d["heightmap_size"] = Vector2i(grid_w, grid_d);
+	d["geomorph_blend_width"] = geomorph_blend_width;
+	return d;
+}
+
+// ======================== T013 Virtual Splatmap (64+ layers) ========================
+
+void HybridTerrain3D::set_virtual_layer(int p_layer, const Color &p_color, float p_roughness) {
+	ERR_FAIL_INDEX(p_layer, MAX_VIRTUAL_LAYERS);
+	virtual_layer_colors[p_layer] = p_color;
+	virtual_layer_roughness[p_layer] = CLAMP(p_roughness, 0.05f, 1.0f);
+}
+
+Color HybridTerrain3D::get_virtual_layer_color(int p_layer) const {
+	ERR_FAIL_INDEX_V(p_layer, MAX_VIRTUAL_LAYERS, Color(0.5f, 0.5f, 0.5f, 1.0f));
+	return virtual_layer_colors[p_layer];
+}
+
+Ref<ImageTexture> HybridTerrain3D::bake_virtual_splat_tile(int p_cx, int p_cz, int p_tile_res) {
+	int res = CLAMP(p_tile_res, 16, 256);
+	Ref<Image> tile = Image::create_empty(res, res, false, Image::FORMAT_RGBA8);
+	int cell_verts = MAX(1, chunk_resolution - 1);
+	for (int y = 0; y < res; y++) {
+		for (int x = 0; x < res; x++) {
+			int gx = CLAMP(p_cx * cell_verts + (x * cell_verts) / res, 0, MAX(0, grid_w - 1));
+			int gz = CLAMP(p_cz * cell_verts + (y * cell_verts) / res, 0, MAX(0, grid_d - 1));
+			float h = _sample_height_grid(gx, gz);
+			Vector3 n = _compute_normal_grid(gx, gz);
+			float slope = 1.0f - CLAMP(float(n.y), 0.0f, 1.0f);
+			int layer_id = CLAMP(int(Math::abs(h) * 1.5f + slope * 32.0f) % MAX_VIRTUAL_LAYERS, 0, MAX_VIRTUAL_LAYERS - 1);
+			Color c = virtual_layer_colors[layer_id];
+			if (c.a <= 0.01f) {
+				c = layer_colors[layer_id % MAX_LAYERS];
+			}
+			tile->set_pixel(x, y, Color(c.r, c.g, c.b, 1.0f));
+		}
+	}
+	tile->generate_mipmaps();
+	Ref<ImageTexture> tex = ImageTexture::create_from_image(tile);
+	virtual_splat_cache[Vector2i(p_cx, p_cz)] = tex;
+	return tex;
+}
+
+// ======================== T015/T016 Heightmap Export & Zstd Chunk Persistence ========================
+
+PackedFloat32Array HybridTerrain3D::export_heights_array() const {
+	PackedFloat32Array out;
+	out.resize(heights.size());
+	for (int i = 0; i < heights.size(); i++) {
+		out.set(i, heights[i]);
+	}
+	return out;
+}
+
+void HybridTerrain3D::import_heights_array(const PackedFloat32Array &p_heights) {
+	if (p_heights.size() != heights.size()) {
+		return;
+	}
+	for (int i = 0; i < heights.size(); i++) {
+		heights.write[i] = p_heights[i];
+	}
+	if (clipmap_enabled) {
+		_upload_gpu_heightmap();
+	}
+}
+
+Dictionary HybridTerrain3D::save_compressed_terrain_chunk(const String &p_path) const {
+	Dictionary out;
+	out["ok"] = false;
+	if (heights.is_empty()) {
+		return out;
+	}
+	String abs = ProjectSettings::get_singleton() ? ProjectSettings::get_singleton()->globalize_path(p_path) : p_path;
+	DirAccess::make_dir_recursive_absolute(abs.get_base_dir());
+
+	int64_t raw_bytes = int64_t(heights.size()) * sizeof(float) + int64_t(holes.size());
+	Vector<uint8_t> raw;
+	raw.resize(int(raw_bytes));
+	memcpy(raw.ptrw(), heights.ptr(), size_t(heights.size()) * sizeof(float));
+	if (!holes.is_empty()) {
+		memcpy(raw.ptrw() + size_t(heights.size()) * sizeof(float), holes.ptr(), size_t(holes.size()));
+	}
+
+	int64_t max_comp = Compression::get_max_compressed_buffer_size(raw_bytes, Compression::MODE_ZSTD);
+	Vector<uint8_t> comp;
+	comp.resize(int(max_comp));
+	int64_t comp_len = Compression::compress(comp.ptrw(), raw.ptr(), raw_bytes, Compression::MODE_ZSTD);
+	ERR_FAIL_COND_V(comp_len <= 0, out);
+
+	Ref<FileAccess> f = FileAccess::open(abs, FileAccess::WRITE);
+	ERR_FAIL_COND_V(f.is_null(), out);
+	f->store_32(0x43545948u); // "HYTC"
+	f->store_32(uint32_t(grid_w));
+	f->store_32(uint32_t(grid_d));
+	f->store_32(uint32_t(raw_bytes));
+	f->store_32(uint32_t(comp_len));
+	f->store_buffer(comp.ptr(), uint64_t(comp_len));
+	f->flush();
+
+	out["ok"] = true;
+	out["raw_bytes"] = raw_bytes;
+	out["compressed_bytes"] = comp_len + 20;
+	out["savings_pct"] = raw_bytes > 0 ? (1.0 - double(comp_len + 20) / double(raw_bytes)) * 100.0 : 0.0;
+	return out;
+}
+
+bool HybridTerrain3D::load_compressed_terrain_chunk(const String &p_path) {
+	String abs = ProjectSettings::get_singleton() ? ProjectSettings::get_singleton()->globalize_path(p_path) : p_path;
+	Ref<FileAccess> f = FileAccess::open(abs, FileAccess::READ);
+	ERR_FAIL_COND_V(f.is_null() || f->get_length() < 20, false);
+	if (f->get_32() != 0x43545948u) {
+		return false;
+	}
+	int w = int(f->get_32());
+	int d = int(f->get_32());
+	uint32_t raw_len = f->get_32();
+	uint32_t comp_len = f->get_32();
+	if (w != grid_w || d != grid_d) {
+		return false;
+	}
+	PackedByteArray comp = f->get_buffer(int64_t(comp_len));
+	Vector<uint8_t> raw;
+	raw.resize(int(raw_len));
+	int64_t dec = Compression::decompress(raw.ptrw(), int64_t(raw_len), comp.ptr(), int64_t(comp.size()), Compression::MODE_ZSTD);
+	ERR_FAIL_COND_V(dec != int64_t(raw_len), false);
+
+	size_t hbytes = size_t(heights.size()) * sizeof(float);
+	if (size_t(raw_len) < hbytes) {
+		return false;
+	}
+	memcpy(heights.ptrw(), raw.ptr(), hbytes);
+	if (size_t(raw_len) >= hbytes + size_t(holes.size()) && !holes.is_empty()) {
+		memcpy(holes.ptrw(), raw.ptr() + hbytes, size_t(holes.size()));
+	}
+	rebuild_all_chunks();
+	if (clipmap_enabled) {
+		_upload_gpu_heightmap();
+	}
+	return true;
+}
+
 void HybridTerrain3D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_chunks_x", "count"), &HybridTerrain3D::set_chunks_x);
 	ClassDB::bind_method(D_METHOD("get_chunks_x"), &HybridTerrain3D::get_chunks_x);
@@ -1043,7 +1369,25 @@ void HybridTerrain3D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_terrain_material"), &HybridTerrain3D::get_terrain_material);
 	ClassDB::bind_method(D_METHOD("rebuild_dirty_chunks"), &HybridTerrain3D::rebuild_dirty_chunks);
 	ClassDB::bind_method(D_METHOD("rebuild_all_chunks"), &HybridTerrain3D::rebuild_all_chunks);
+	ClassDB::bind_method(D_METHOD("set_clipmap_enabled", "enabled"), &HybridTerrain3D::set_clipmap_enabled);
+	ClassDB::bind_method(D_METHOD("is_clipmap_enabled"), &HybridTerrain3D::is_clipmap_enabled);
+	ClassDB::bind_method(D_METHOD("set_clipmap_rings", "rings"), &HybridTerrain3D::set_clipmap_rings);
+	ClassDB::bind_method(D_METHOD("get_clipmap_rings"), &HybridTerrain3D::get_clipmap_rings);
+	ClassDB::bind_method(D_METHOD("rebuild_clipmap_rings"), &HybridTerrain3D::rebuild_clipmap_rings);
+	ClassDB::bind_method(D_METHOD("get_clipmap_stats"), &HybridTerrain3D::get_clipmap_stats);
+	ClassDB::bind_method(D_METHOD("set_virtual_layer", "layer", "color", "roughness"), &HybridTerrain3D::set_virtual_layer, DEFVAL(0.8f));
+	ClassDB::bind_method(D_METHOD("get_virtual_layer_color", "layer"), &HybridTerrain3D::get_virtual_layer_color);
+	ClassDB::bind_method(D_METHOD("bake_virtual_splat_tile", "cx", "cz", "tile_res"), &HybridTerrain3D::bake_virtual_splat_tile, DEFVAL(64));
+	ClassDB::bind_method(D_METHOD("get_virtual_splat_cache_count"), &HybridTerrain3D::get_virtual_splat_cache_count);
+	ClassDB::bind_method(D_METHOD("get_grid_dimensions"), &HybridTerrain3D::get_grid_dimensions);
+	ClassDB::bind_method(D_METHOD("export_heights_array"), &HybridTerrain3D::export_heights_array);
+	ClassDB::bind_method(D_METHOD("import_heights_array", "heights"), &HybridTerrain3D::import_heights_array);
+	ClassDB::bind_method(D_METHOD("save_compressed_terrain_chunk", "path"), &HybridTerrain3D::save_compressed_terrain_chunk);
+	ClassDB::bind_method(D_METHOD("load_compressed_terrain_chunk", "path"), &HybridTerrain3D::load_compressed_terrain_chunk);
 	ClassDB::bind_method(D_METHOD("_on_floating_origin_shifted", "delta"), &HybridTerrain3D::_on_floating_origin_shifted);
+
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "clipmap_enabled"), "set_clipmap_enabled", "is_clipmap_enabled");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "clipmap_rings", PROPERTY_HINT_RANGE, "2,6,1"), "set_clipmap_rings", "get_clipmap_rings");
 
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "chunks_x", PROPERTY_HINT_RANGE, "1,32,1"), "set_chunks_x", "get_chunks_x");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "chunks_z", PROPERTY_HINT_RANGE, "1,32,1"), "set_chunks_z", "get_chunks_z");

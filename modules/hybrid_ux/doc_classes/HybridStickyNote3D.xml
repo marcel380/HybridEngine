@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridStickyNote3D" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Editor-only 3D sticky note annotation node with priority and jump-to listing.
+	</brief_description>
+	<description>
+		Places searchable level design TODO notes directly in 3D space with author, priority, and resolution flags.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

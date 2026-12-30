@@ -11,6 +11,7 @@
 
 #include "core/config/engine.h"
 #include "core/config/project_settings.h"
+#include "core/io/compression.h"
 #include "core/io/file_access.h"
 #include "core/io/json.h"
 #include "core/io/resource_loader.h"
@@ -478,6 +479,86 @@ Error HybridWorldStreamer3D::save_manifest(const String &p_path) const {
 	return OK;
 }
 
+Dictionary HybridWorldStreamer3D::save_manifest_compressed(const String &p_path) const {
+	Dictionary out;
+	out["ok"] = false;
+	Dictionary root;
+	root["chunk_size"] = double(chunk_size);
+	Array arr;
+	for (const KeyValue<Vector3i, ChunkEntry> &E : chunks) {
+		if (E.value.scene_path.is_empty()) {
+			continue;
+		}
+		Dictionary item;
+		item["x"] = E.key.x;
+		item["y"] = E.key.y;
+		item["z"] = E.key.z;
+		item["path"] = E.value.scene_path;
+		arr.push_back(item);
+	}
+	root["chunks"] = arr;
+	CharString utf8 = JSON::stringify(root).utf8();
+	int64_t raw_len = utf8.length();
+	int64_t max_comp = Compression::get_max_compressed_buffer_size(raw_len, Compression::MODE_ZSTD);
+	Vector<uint8_t> comp;
+	comp.resize(int(max_comp));
+	int64_t comp_len = Compression::compress(comp.ptrw(), reinterpret_cast<const uint8_t *>(utf8.get_data()), raw_len, Compression::MODE_ZSTD);
+	ERR_FAIL_COND_V(comp_len <= 0, out);
+
+	Ref<FileAccess> f = FileAccess::open(p_path, FileAccess::WRITE);
+	ERR_FAIL_COND_V(f.is_null(), out);
+	f->store_32(0x4D5A5948u); // "HYZM"
+	f->store_32(uint32_t(raw_len));
+	f->store_32(uint32_t(comp_len));
+	f->store_buffer(comp.ptr(), uint64_t(comp_len));
+	f->flush();
+
+	out["ok"] = true;
+	out["raw_bytes"] = raw_len;
+	out["compressed_bytes"] = comp_len + 12;
+	out["savings_pct"] = raw_len > 0 ? (1.0 - double(comp_len + 12) / double(raw_len)) * 100.0 : 0.0;
+	return out;
+}
+
+Error HybridWorldStreamer3D::load_manifest_compressed(const String &p_path) {
+	Ref<FileAccess> f = FileAccess::open(p_path, FileAccess::READ);
+	ERR_FAIL_COND_V(f.is_null(), ERR_FILE_CANT_OPEN);
+	if (f->get_length() < 12) {
+		return ERR_FILE_CORRUPT;
+	}
+	uint32_t magic = f->get_32();
+	if (magic != 0x4D5A5948u) {
+		return load_manifest(p_path);
+	}
+	uint32_t raw_len = f->get_32();
+	uint32_t comp_len = f->get_32();
+	PackedByteArray comp = f->get_buffer(int64_t(comp_len));
+	Vector<uint8_t> raw;
+	raw.resize(int(raw_len));
+	int64_t dec = Compression::decompress(raw.ptrw(), int64_t(raw_len), comp.ptr(), int64_t(comp.size()), Compression::MODE_ZSTD);
+	ERR_FAIL_COND_V(dec != int64_t(raw_len), ERR_FILE_CORRUPT);
+
+	String text = String::utf8(reinterpret_cast<const char *>(raw.ptr()), int(raw_len));
+	Variant parsed = JSON::parse_string(text);
+	ERR_FAIL_COND_V(parsed.get_type() != Variant::DICTIONARY, ERR_PARSE_ERROR);
+	Dictionary root = parsed;
+	if (root.has("chunk_size")) {
+		set_chunk_size(real_t(double(root["chunk_size"])));
+	}
+	if (root.has("chunks") && root["chunks"].get_type() == Variant::ARRAY) {
+		Array arr = root["chunks"];
+		for (int i = 0; i < arr.size(); i++) {
+			Dictionary item = arr[i];
+			String sp = String(item.get("path", ""));
+			if (!sp.is_empty()) {
+				register_chunk(Vector3i(int(item.get("x", 0)), int(item.get("y", 0)), int(item.get("z", 0))), sp);
+			}
+		}
+	}
+	manifest_path = p_path;
+	return OK;
+}
+
 void HybridWorldStreamer3D::register_physics_body(RigidBody3D *p_body) {
 	ERR_FAIL_NULL(p_body);
 	ObjectID id = p_body->get_instance_id();
@@ -591,6 +672,8 @@ void HybridWorldStreamer3D::_bind_methods() {
 
 	ClassDB::bind_method(D_METHOD("load_manifest", "path"), &HybridWorldStreamer3D::load_manifest);
 	ClassDB::bind_method(D_METHOD("save_manifest", "path"), &HybridWorldStreamer3D::save_manifest);
+	ClassDB::bind_method(D_METHOD("save_manifest_compressed", "path"), &HybridWorldStreamer3D::save_manifest_compressed);
+	ClassDB::bind_method(D_METHOD("load_manifest_compressed", "path"), &HybridWorldStreamer3D::load_manifest_compressed);
 	ClassDB::bind_method(D_METHOD("register_physics_body", "body"), &HybridWorldStreamer3D::register_physics_body);
 	ClassDB::bind_method(D_METHOD("unregister_physics_body", "body"), &HybridWorldStreamer3D::unregister_physics_body);
 	ClassDB::bind_method(D_METHOD("get_hibernated_body_count"), &HybridWorldStreamer3D::get_hibernated_body_count);

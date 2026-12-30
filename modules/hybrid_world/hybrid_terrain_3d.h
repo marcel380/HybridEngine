@@ -27,6 +27,7 @@ class HybridTerrain3D : public Node3D {
 
 public:
 	static constexpr int MAX_LAYERS = 16;
+	static constexpr int MAX_VIRTUAL_LAYERS = 64;
 	static constexpr int LOD_COUNT = 3;
 
 private:
@@ -85,6 +86,24 @@ private:
 
 	LocalVector<TerrainChunk> chunks;
 	bool initialized = false;
+
+	// T011: GPU Clipmap rings with geomorphing.
+	bool clipmap_enabled = false;
+	int clipmap_rings = 4;
+	float geomorph_blend_width = 0.25f;
+	Ref<ImageTexture> gpu_heightmap_texture;
+	Ref<Shader> clipmap_shader;
+	Ref<ShaderMaterial> clipmap_material;
+	LocalVector<MeshInstance3D *> clipmap_ring_nodes;
+	int clipmap_total_vertices = 0;
+
+	// T013: Virtual Splatmap 64-layer palette + baked tile cache.
+	Color virtual_layer_colors[MAX_VIRTUAL_LAYERS] = {};
+	float virtual_layer_roughness[MAX_VIRTUAL_LAYERS] = {};
+	HashMap<Vector2i, Ref<ImageTexture>> virtual_splat_cache;
+
+	void _clear_clipmap_nodes();
+	void _upload_gpu_heightmap();
 
 	void _init_default_layers();
 	void _allocate_grid();
@@ -179,6 +198,27 @@ public:
 
 	void rebuild_dirty_chunks();
 	void rebuild_all_chunks();
+
+	// T011: GPU Clipmap with Geomorphing.
+	void set_clipmap_enabled(bool p_enabled);
+	bool is_clipmap_enabled() const { return clipmap_enabled; }
+	void set_clipmap_rings(int p_rings);
+	int get_clipmap_rings() const { return clipmap_rings; }
+	void rebuild_clipmap_rings();
+	Dictionary get_clipmap_stats() const;
+
+	// T013: Virtual Splatmap 64-layer palette & tile baking.
+	void set_virtual_layer(int p_layer, const Color &p_color, float p_roughness = 0.8f);
+	Color get_virtual_layer_color(int p_layer) const;
+	Ref<ImageTexture> bake_virtual_splat_tile(int p_cx, int p_cz, int p_tile_res = 64);
+	int get_virtual_splat_cache_count() const { return virtual_splat_cache.size(); }
+
+	// T015/T016: Heightmap array access & Zstd compressed chunk persistence.
+	Vector2i get_grid_dimensions() const { return Vector2i(grid_w, grid_d); }
+	PackedFloat32Array export_heights_array() const;
+	void import_heights_array(const PackedFloat32Array &p_heights);
+	Dictionary save_compressed_terrain_chunk(const String &p_path) const;
+	bool load_compressed_terrain_chunk(const String &p_path);
 
 	HybridTerrain3D();
 	~HybridTerrain3D();

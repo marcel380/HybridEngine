@@ -32,6 +32,13 @@ def get_doc_classes():
         "HybridSmartCollisionAssistant",
         "HybridSceneMaterialPreviewer",
         "HybridBakeAssistant",
+        "HybridLevelTools",
+        "HybridPropSpline3D",
+        "HybridCameraBookmarks",
+        "HybridMeasureTool3D",
+        "HybridGreybox3D",
+        "HybridStickyNote3D",
+        "HybridPrefabLibrary",
     ]
 
 

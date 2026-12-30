@@ -75,6 +75,8 @@ private:
 	int total_instances = 0;
 	int visible_cells = 0;
 	double foliage_time = 0.0;
+	bool last_scatter_used_gpu = false;
+	double last_scatter_ms = 0.0;
 
 	void _ensure_default_mesh_and_material();
 	void _sync_material_uniforms();
@@ -132,6 +134,9 @@ public:
 	void add_instance(const Transform3D &p_transform, const Color &p_color = Color(1, 1, 1, 1));
 	void add_instances_bulk(const TypedArray<Transform3D> &p_transforms);
 	int scatter_on_terrain(HybridTerrain3D *p_terrain, int p_count = 10000, int p_seed = 1337, float p_max_slope_deg = 32.0f, float p_min_height = -1000.0f, float p_max_height = 1000.0f, const Vector2 &p_scale_range = Vector2(0.75f, 1.35f));
+	// T014: 100% GPU Compute Foliage Scatter around camera evaluating height, slope, biome mask, and distance.
+	Dictionary scatter_compute_around_camera(HybridTerrain3D *p_terrain, const Vector3 &p_camera_pos, float p_radius = 45.0f, int p_candidate_count = 4096, float p_max_slope_deg = 34.0f, int p_seed = 2026);
+	Dictionary get_compute_scatter_stats() const;
 	void clear_instances();
 	void rebuild_cells();
 

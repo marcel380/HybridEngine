@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridCameraBookmarks" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Per-scene editor camera bookmark slots (1-9) with disk persistence for rapid navigation across large worlds.
+	</brief_description>
+	<description>
+		Saves and restores up to 9 3D camera transforms per scene (bound to Ctrl+1..9 / Ctrl+Shift+1..9) to jump instantly across kilometer-scale levels.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

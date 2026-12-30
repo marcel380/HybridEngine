@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridInteriorPortal3D" inherits="Area3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Seamless interior portal volume hiding exterior world and pausing streaming without loading screens.
+	</brief_description>
+	<description>
+		Monitors actor entry/exit across dungeon or building interior bounds, hiding exterior meshes and pausing [HybridWorldStreamer3D] while the player is inside.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

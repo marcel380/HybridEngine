@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridGreybox3D" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Parametric greyboxing blocks (box, ramp, stairs, arch) with world-space 1m metric grid shader and collision.
+	</brief_description>
+	<description>
+		Generates blockout level geometry with an auto-scaled world-space metric grid material and matching Jolt [StaticBody3D] collision.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

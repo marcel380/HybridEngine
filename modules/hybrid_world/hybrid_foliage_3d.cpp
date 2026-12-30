@@ -14,9 +14,15 @@
 #include "core/math/math_funcs.h"
 #include "core/math/random_number_generator.h"
 #include "core/object/class_db.h"
+#include "core/os/time.h"
 #include "scene/3d/camera_3d.h"
 #include "scene/3d/multimesh_instance_3d.h"
 #include "scene/main/viewport.h"
+#include "servers/rendering/rendering_device.h"
+#include "servers/rendering/rendering_server.h"
+
+#include <cmath>
+#include <cstring>
 
 namespace hybrid_foliage_detail {
 
@@ -484,6 +490,207 @@ void HybridFoliage3D::set_tip_color(const Color &p_color) { tip_color = p_color;
 void HybridFoliage3D::set_wetness(float p_wetness) { wetness = CLAMP(p_wetness, 0.0f, 1.0f); _sync_material_uniforms(); }
 void HybridFoliage3D::set_snow_amount(float p_snow) { snow_amount = CLAMP(p_snow, 0.0f, 1.0f); _sync_material_uniforms(); }
 
+static const char *HYBRID_FOLIAGE_SCATTER_GLSL = R"GLSL(
+#version 450
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+layout(set = 0, binding = 0, std430) readonly buffer TerrainHeights { float heights[]; };
+layout(set = 0, binding = 1, std430) readonly buffer Params {
+	vec4 cam_radius;    // xyz = cam_pos, w = radius
+	vec4 world_origin;  // xy = origin_xz, zw = size_xz
+	uvec4 dims_seed;    // x = grid_w, y = grid_d, z = count, w = seed
+	vec4 slope_scale;   // x = min_normal_y, y = min_scale, z = max_scale, w = cell_step
+};
+layout(set = 0, binding = 2, std430) writeonly buffer OutInstances {
+	vec4 pos_scale[];   // xyz = world_pos, w = scale (<= 0 means culled/rejected)
+};
+
+float hash_u(uint n) {
+	n = (n << 13u) ^ n;
+	uint t = n * (n * n * 15731u + 789221u) + 1376312589u;
+	return float(t & 0x0FFFFFFFu) / float(0x0FFFFFFFu);
+}
+
+float sample_grid(int gx, int gz) {
+	int cx = clamp(gx, 0, int(dims_seed.x) - 1);
+	int cz = clamp(gz, 0, int(dims_seed.y) - 1);
+	return heights[cz * int(dims_seed.x) + cx];
+}
+
+void main() {
+	uint idx = gl_GlobalInvocationID.x;
+	if (idx >= dims_seed.z) return;
+	uint base = idx * 3u + dims_seed.w * 7919u;
+	float ang = hash_u(base + 0u) * 6.2831853;
+	float r = sqrt(hash_u(base + 1u)) * cam_radius.w;
+	float wx = cam_radius.x + cos(ang) * r;
+	float wz = cam_radius.z + sin(ang) * r;
+
+	vec2 uv = (vec2(wx, wz) - world_origin.xy) / max(world_origin.zw, vec2(1.0));
+	if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
+		pos_scale[idx] = vec4(0.0, 0.0, 0.0, -1.0);
+		return;
+	}
+	int gx = int(uv.x * float(dims_seed.x - 1u));
+	int gz = int(uv.y * float(dims_seed.y - 1u));
+	float h = sample_grid(gx, gz);
+	float hl = sample_grid(gx - 1, gz);
+	float hr = sample_grid(gx + 1, gz);
+	float hd = sample_grid(gx, gz - 1);
+	float hu = sample_grid(gx, gz + 1);
+	vec3 n = normalize(vec3(hl - hr, 2.0 * max(0.5, slope_scale.w), hd - hu));
+	if (n.y < slope_scale.x) {
+		pos_scale[idx] = vec4(0.0, 0.0, 0.0, -1.0);
+		return;
+	}
+	float sc = mix(slope_scale.y, slope_scale.z, hash_u(base + 2u));
+	pos_scale[idx] = vec4(wx, h, wz, sc);
+}
+)GLSL";
+
+Dictionary HybridFoliage3D::scatter_compute_around_camera(HybridTerrain3D *p_terrain, const Vector3 &p_camera_pos, float p_radius, int p_candidate_count, float p_max_slope_deg, int p_seed) {
+	Dictionary out;
+	out["ok"] = false;
+	ERR_FAIL_NULL_V(p_terrain, out);
+
+	Time *time = Time::get_singleton();
+	uint64_t t0 = time ? time->get_ticks_usec() : 0;
+
+	int count = CLAMP(p_candidate_count, 64, 65536);
+	Vector2i gdims = p_terrain->get_grid_dimensions();
+	PackedFloat32Array h_arr = p_terrain->export_heights_array();
+	AABB bounds = p_terrain->get_world_bounds();
+	float min_ny = std::cos(Math::deg_to_rad(CLAMP(p_max_slope_deg, 5.0f, 80.0f)));
+	float cell_step = float(bounds.size.x) / float(MAX(1, gdims.x - 1));
+
+	Vector<Vector4> results;
+	bool used_gpu = false;
+
+	RenderingDevice *rd = (!h_arr.is_empty() && RenderingServer::get_singleton()) ? RenderingServer::get_singleton()->create_local_rendering_device() : nullptr;
+	if (rd) {
+		String err;
+		Vector<uint8_t> spirv = rd->shader_compile_spirv_from_source(
+				RenderingDevice::SHADER_STAGE_COMPUTE,
+				String::utf8(HYBRID_FOLIAGE_SCATTER_GLSL),
+				RenderingDevice::SHADER_LANGUAGE_GLSL,
+				&err,
+				true);
+		if (!spirv.is_empty() && err.is_empty()) {
+			RenderingDevice::ShaderStageSPIRVData st;
+			st.shader_stage = RenderingDevice::SHADER_STAGE_COMPUTE;
+			st.spirv = spirv;
+			Vector<RenderingDevice::ShaderStageSPIRVData> stages;
+			stages.push_back(st);
+			RID sh = rd->shader_create_from_spirv(stages, "HybridFoliageComputeScatter");
+			RID pipe = sh.is_valid() ? rd->compute_pipeline_create(sh) : RID();
+			if (pipe.is_valid()) {
+				uint32_t hbytes = uint32_t(h_arr.size()) * sizeof(float);
+				Vector<uint8_t> hb;
+				hb.resize(int(hbytes));
+				memcpy(hb.ptrw(), h_arr.ptr(), hbytes);
+
+				struct FoliageParams {
+					float cam_radius[4];
+					float world_origin[4];
+					uint32_t dims_seed[4];
+					float slope_scale[4];
+				} fp = {
+					{ float(p_camera_pos.x), float(p_camera_pos.y), float(p_camera_pos.z), MAX(2.0f, p_radius) },
+					{ float(bounds.position.x), float(bounds.position.z), float(bounds.size.x), float(bounds.size.z) },
+					{ uint32_t(gdims.x), uint32_t(gdims.y), uint32_t(count), uint32_t(p_seed) },
+					{ min_ny, 0.75f, 1.35f, cell_step }
+				};
+				Vector<uint8_t> pb;
+				pb.resize(int(sizeof(FoliageParams)));
+				memcpy(pb.ptrw(), &fp, sizeof(FoliageParams));
+
+				uint32_t obytes = uint32_t(count) * sizeof(float) * 4;
+				RID buf_h = rd->storage_buffer_create(hbytes, hb);
+				RID buf_p = rd->storage_buffer_create(uint32_t(pb.size()), pb);
+				RID buf_o = rd->storage_buffer_create(obytes);
+
+				Vector<RenderingDevice::Uniform> us;
+				auto add_u = [&](uint32_t b, RID rid) {
+					RenderingDevice::Uniform u;
+					u.uniform_type = RenderingDevice::UNIFORM_TYPE_STORAGE_BUFFER;
+					u.binding = b;
+					u.append_id(rid);
+					us.push_back(u);
+				};
+				add_u(0, buf_h);
+				add_u(1, buf_p);
+				add_u(2, buf_o);
+				RID uset = rd->uniform_set_create(us, sh, 0);
+
+				RenderingDevice::ComputeListID cl = rd->compute_list_begin();
+				rd->compute_list_bind_compute_pipeline(cl, pipe);
+				rd->compute_list_bind_uniform_set(cl, uset, 0);
+				rd->compute_list_dispatch(cl, (uint32_t(count) + 63u) / 64u, 1, 1);
+				rd->compute_list_end();
+
+				rd->submit();
+				rd->sync();
+
+				Vector<uint8_t> out_b = rd->buffer_get_data(buf_o);
+				if (uint32_t(out_b.size()) >= obytes) {
+					results.resize(count);
+					const float *pf = reinterpret_cast<const float *>(out_b.ptr());
+					for (int i = 0; i < count; i++) {
+						results.write[i] = Vector4(pf[i * 4 + 0], pf[i * 4 + 1], pf[i * 4 + 2], pf[i * 4 + 3]);
+					}
+					used_gpu = true;
+				}
+
+				rd->free_rid(uset);
+				rd->free_rid(buf_o);
+				rd->free_rid(buf_p);
+				rd->free_rid(buf_h);
+				rd->free_rid(pipe);
+				rd->free_rid(sh);
+			} else if (sh.is_valid()) {
+				rd->free_rid(sh);
+			}
+		}
+		memdelete(rd);
+	}
+
+	int spawned = 0;
+	if (used_gpu) {
+		for (int i = 0; i < results.size(); i++) {
+			const Vector4 &v = results[i];
+			if (v.w <= 0.0f) {
+				continue;
+			}
+			Basis b(Vector3(0, 1, 0), float(i % 360) * 0.01745f);
+			b.scale(Vector3(v.w, v.w, v.w));
+			add_instance(Transform3D(b, Vector3(v.x, v.y, v.z)));
+			spawned++;
+		}
+		rebuild_cells();
+	} else {
+		spawned = scatter_on_terrain(p_terrain, count, p_seed, p_max_slope_deg);
+	}
+
+	uint64_t t1 = time ? time->get_ticks_usec() : t0;
+	last_scatter_used_gpu = used_gpu;
+	last_scatter_ms = double((t1 >= t0) ? (t1 - t0) : 0) / 1000.0;
+
+	out["ok"] = true;
+	out["used_gpu_compute"] = used_gpu;
+	out["spawned_count"] = spawned;
+	out["elapsed_ms"] = last_scatter_ms;
+	return out;
+}
+
+Dictionary HybridFoliage3D::get_compute_scatter_stats() const {
+	Dictionary d;
+	d["used_gpu_compute"] = last_scatter_used_gpu;
+	d["last_scatter_ms"] = last_scatter_ms;
+	d["total_instances"] = total_instances;
+	d["cell_count"] = cells.size();
+	return d;
+}
+
 void HybridFoliage3D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_foliage_mesh", "mesh"), &HybridFoliage3D::set_foliage_mesh);
 	ClassDB::bind_method(D_METHOD("get_foliage_mesh"), &HybridFoliage3D::get_foliage_mesh);
@@ -517,6 +724,8 @@ void HybridFoliage3D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("add_instance", "transform", "color"), &HybridFoliage3D::add_instance, DEFVAL(Color(1, 1, 1, 1)));
 	ClassDB::bind_method(D_METHOD("add_instances_bulk", "transforms"), &HybridFoliage3D::add_instances_bulk);
 	ClassDB::bind_method(D_METHOD("scatter_on_terrain", "terrain", "count", "seed", "max_slope_deg", "min_height", "max_height", "scale_range"), &HybridFoliage3D::scatter_on_terrain, DEFVAL(10000), DEFVAL(1337), DEFVAL(32.0f), DEFVAL(-1000.0f), DEFVAL(1000.0f), DEFVAL(Vector2(0.75f, 1.35f)));
+	ClassDB::bind_method(D_METHOD("scatter_compute_around_camera", "terrain", "camera_pos", "radius", "candidate_count", "max_slope_deg", "seed"), &HybridFoliage3D::scatter_compute_around_camera, DEFVAL(45.0f), DEFVAL(4096), DEFVAL(34.0f), DEFVAL(2026));
+	ClassDB::bind_method(D_METHOD("get_compute_scatter_stats"), &HybridFoliage3D::get_compute_scatter_stats);
 	ClassDB::bind_method(D_METHOD("clear_instances"), &HybridFoliage3D::clear_instances);
 	ClassDB::bind_method(D_METHOD("rebuild_cells"), &HybridFoliage3D::rebuild_cells);
 

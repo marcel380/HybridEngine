@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridWorldBlueprint" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Non-destructive master open-world blueprint storing world scale, 2D Macro-Biome map, and per-chunk dirty hashes.
+	</brief_description>
+	<description>
+		Defines massive open worlds (2x2 km to 16x16 km) with an indexed 2D biome paint map and FNV-1a dirty chunk tracking for fast incremental baking in [HybridWorldBaker].
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

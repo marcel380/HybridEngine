@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridTerrainErosion" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Hydraulic and thermal terrain erosion simulator running on Vulkan 1.3 Compute Shaders.
+	</brief_description>
+	<description>
+		Runs fast GPU compute hydraulic and thermal talus relaxation passes (with automatic CPU fallback) on heightmaps or [HybridTerrain3D] nodes to sculpt realistic valleys and ridges.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

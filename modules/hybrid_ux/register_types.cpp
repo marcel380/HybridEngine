@@ -8,6 +8,7 @@
 #include "register_types.h"
 
 #include "hybrid_art_tools.h"
+#include "hybrid_level_tools.h"
 #include "hybrid_playtest_tools.h"
 #include "hybrid_stability_bench.h"
 #include "hybrid_wizard_doctor.h"
@@ -191,6 +192,7 @@ void initialize_hybrid_ux_module(ModuleInitializationLevel p_level) {
 		GDREGISTER_CLASS(HybridMaterialBatchConverter);
 		GDREGISTER_CLASS(HybridViewportSplitCompare);
 		GDREGISTER_CLASS(HybridBakeAssistant);
+		GDREGISTER_CLASS(HybridPrefabLibrary);
 #ifndef _3D_DISABLED
 		GDREGISTER_CLASS(HybridScatterTool);
 		GDREGISTER_CLASS(HybridFreeCam);
@@ -201,6 +203,12 @@ void initialize_hybrid_ux_module(ModuleInitializationLevel p_level) {
 		GDREGISTER_CLASS(HybridViewportDiagnostics);
 		GDREGISTER_CLASS(HybridSmartCollisionAssistant);
 		GDREGISTER_CLASS(HybridSceneMaterialPreviewer);
+		GDREGISTER_CLASS(HybridLevelTools);
+		GDREGISTER_CLASS(HybridPropSpline3D);
+		GDREGISTER_CLASS(HybridCameraBookmarks);
+		GDREGISTER_CLASS(HybridMeasureTool3D);
+		GDREGISTER_CLASS(HybridGreybox3D);
+		GDREGISTER_CLASS(HybridStickyNote3D);
 #endif
 
 		_register_ux_project_settings();
@@ -231,6 +239,7 @@ void uninitialize_hybrid_ux_module(ModuleInitializationLevel p_level) {
 	HybridViewportSplitCompare::cleanup_shared_shader();
 #ifndef _3D_DISABLED
 	HybridViewportDiagnostics::cleanup_shared_shaders();
+	HybridGreybox3D::cleanup_shared_shader();
 #endif
 	if (hybrid_playtest_session_singleton) {
 		Engine::get_singleton()->remove_singleton("HybridPlaytestSession");

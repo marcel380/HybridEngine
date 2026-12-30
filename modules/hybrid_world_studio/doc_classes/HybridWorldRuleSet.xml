@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridWorldRuleSet" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Declarative biome rule set defining relief profiles, auto-textures, foliage recipes, and weather/audio profiles.
+	</brief_description>
+	<description>
+		Maps biome IDs painted on a [HybridWorldBlueprint] to relief height/frequency, terrain splat layers, foliage densities, minimap tints, and climate/ambient presets.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

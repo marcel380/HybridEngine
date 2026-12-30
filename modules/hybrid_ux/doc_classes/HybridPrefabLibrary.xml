@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridPrefabLibrary" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Local prefab directory indexer with tag filtering and 1-click scene instantiation.
+	</brief_description>
+	<description>
+		Indexes prefab scenes and 3D assets under res://prefabs/ (or any folder) with instant search and instantiation support.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

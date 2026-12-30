@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridMeasureTool3D" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		3D metric ruler and slope angle gauge computing distance, elevation delta, and walkability.
+	</brief_description>
+	<description>
+		Measures exact 3D Euclidean distance, horizontal span, vertical elevation delta, and slope angle in degrees between two world points.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

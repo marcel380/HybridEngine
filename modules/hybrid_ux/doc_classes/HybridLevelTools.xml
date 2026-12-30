@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridLevelTools" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Level design utility suite for Drop-to-Physics, surface snapping, batch replacement, and random prop variations.
+	</brief_description>
+	<description>
+		Provides non-destructive level building operations returning Undo/Redo transform snapshots for dropping props onto terrain, aligning normals, replacing batches of nodes, and applying controlled random yaw/tilt/scale variations.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

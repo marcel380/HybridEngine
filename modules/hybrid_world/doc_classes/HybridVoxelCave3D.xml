@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridVoxelCave3D" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Localized voxel cave and overhang generator with isosurface meshing and automatic Jolt collision.
+	</brief_description>
+	<description>
+		Carves spheres, tunnels, and overhangs in a 3D scalar field, extracts watertight geometry with smooth normals and Jolt [ConcavePolygonShape3D] collision, and couples directly onto [HybridTerrain3D] holes.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>
