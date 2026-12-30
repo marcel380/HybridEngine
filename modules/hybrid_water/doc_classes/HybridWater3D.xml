@@ -1,0 +1,203 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridWater3D" inherits="Node3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Native Hybrid Engine 3D water surface with multi-directional Gerstner waves, wind control, depth refraction, foam, interactive body deformation ripples, and RigidBody3D buoyancy.
+	</brief_description>
+	<description>
+		[HybridWater3D] provides a self-contained, physically inspired 3D water system built natively into Hybrid Engine. Simply add a [HybridWater3D] node to any 3D scene and adjust [member water_size], [member wind_speed], [member wind_direction], [member wave_height], and optical settings directly in the Inspector.
+		An internal [Area3D] automatically detects [CharacterBody3D], [RigidBody3D], and other [PhysicsBody3D] nodes entering or moving through the water to deform the surface with expanding ripples/wakes and apply Archimedes buoyancy and hydrodynamic drag to [RigidBody3D] objects.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="add_ripple">
+			<return type="void" />
+			<param index="0" name="world_position" type="Vector3" />
+			<param index="1" name="strength" type="float" default="0.35" />
+			<param index="2" name="radius" type="float" default="1.1" />
+			<description>
+				Injects an expanding circular wave/ripple deformation at [param world_position] (XZ coordinates).
+			</description>
+		</method>
+		<method name="apply_weather_preset">
+			<return type="void" />
+			<param index="0" name="preset" type="int" />
+			<description>
+				Applies one of the built-in [enum WeatherPreset] profiles ([constant PRESET_CALM_LAKE], [constant PRESET_BREEZY_COAST], [constant PRESET_STORMY_OCEAN], [constant PRESET_TROPICAL_LAGOON]).
+			</description>
+		</method>
+		<method name="clear_ripples">
+			<return type="void" />
+			<description>
+				Clears all active interactive surface ripples.
+			</description>
+		</method>
+		<method name="get_overlapping_water_bodies" qualifiers="const">
+			<return type="Node3D[]" />
+			<description>
+				Returns all physics bodies currently inside the water volume.
+			</description>
+		</method>
+		<method name="get_water_height_at" qualifiers="const">
+			<return type="float" />
+			<param index="0" name="world_position" type="Vector3" />
+			<description>
+				Returns the exact world-space Y height of the water surface at [param world_position], matching both the 4-wave Gerstner displacement and active interactive ripples.
+			</description>
+		</method>
+		<method name="get_water_material" qualifiers="const">
+			<return type="ShaderMaterial" />
+			<description>
+				Returns the internal [ShaderMaterial] driving the water surface.
+			</description>
+		</method>
+		<method name="get_water_normal_at" qualifiers="const">
+			<return type="Vector3" />
+			<param index="0" name="world_position" type="Vector3" />
+			<description>
+				Returns the analytical world-space surface normal at [param world_position].
+			</description>
+		</method>
+		<method name="get_water_time" qualifiers="const">
+			<return type="float" />
+			<description>
+				Returns the current accumulated wave simulation time.
+			</description>
+		</method>
+		<method name="is_point_underwater" qualifiers="const">
+			<return type="bool" />
+			<param index="0" name="world_position" type="Vector3" />
+			<description>
+				Returns [code]true[/code] if [param world_position] lies below the live wave height at that XZ coordinate.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="buoyancy_enabled" type="bool" setter="set_buoyancy_enabled" getter="is_buoyancy_enabled" default="true">
+			Enables native Archimedes buoyancy and hydrodynamic drag for overlapping [RigidBody3D] nodes.
+		</member>
+		<member name="buoyancy_strength" type="float" setter="set_buoyancy_strength" getter="get_buoyancy_strength" default="22.0">
+			Upward buoyant acceleration factor applied per meter of submergence.
+		</member>
+		<member name="caustics_strength" type="float" setter="set_caustics_strength" getter="get_caustics_strength" default="0.32">
+			Intensity of animated underwater caustics in shallow water.
+		</member>
+		<member name="crest_foam_threshold" type="float" setter="set_crest_foam_threshold" getter="get_crest_foam_threshold" default="0.55">
+			Wave crest elevation threshold at which whitecap foam begins to appear.
+		</member>
+		<member name="deep_color" type="Color" setter="set_deep_color" getter="get_deep_color" default="Color(0.015, 0.065, 0.13, 1)">
+			Deep water absorption color.
+		</member>
+		<member name="detection_collision_mask" type="int" setter="set_detection_collision_mask" getter="get_detection_collision_mask" default="1">
+			Physics collision mask used by the internal [Area3D] to detect wading or floating bodies.
+		</member>
+		<member name="detection_depth" type="float" setter="set_detection_depth" getter="get_detection_depth" default="8.0">
+			Depth of the internal buoyancy and contact detection volume below the water surface.
+		</member>
+		<member name="foam_color" type="Color" setter="set_foam_color" getter="get_foam_color" default="Color(0.92, 0.96, 0.99, 1)">
+			Color of shoreline, crest, and wake foam.
+		</member>
+		<member name="foam_intensity" type="float" setter="set_foam_intensity" getter="get_foam_intensity" default="0.88">
+			Overall strength of shoreline, whitecap, and ripple foam.
+		</member>
+		<member name="fresnel_power" type="float" setter="set_fresnel_power" getter="get_fresnel_power" default="4.2">
+			Exponent controlling Fresnel reflection roll-off at grazing viewing angles.
+		</member>
+		<member name="interactive_ripples_enabled" type="bool" setter="set_interactive_ripples_enabled" getter="is_interactive_ripples_enabled" default="true">
+			Enables real-time surface deformation ripples and wakes when [CharacterBody3D], [RigidBody3D], or other [PhysicsBody3D] nodes touch or move through the water.
+		</member>
+		<member name="mesh_subdivisions" type="int" setter="set_mesh_subdivisions" getter="get_mesh_subdivisions" default="96">
+			Subdivision count along both axes of the water plane mesh. Higher values yield smoother waves and sharper contact ripples.
+		</member>
+		<member name="metallic" type="float" setter="set_metallic" getter="get_metallic" default="0.08">
+			Metallic sheen factor for reflections.
+		</member>
+		<member name="refraction_strength" type="float" setter="set_refraction_strength" getter="get_refraction_strength" default="0.032">
+			Screen-space refraction distortion intensity.
+		</member>
+		<member name="ripple_decay" type="float" setter="set_ripple_decay" getter="get_ripple_decay" default="0.95">
+			Exponential decay rate of interactive ripples over time.
+		</member>
+		<member name="ripple_speed" type="float" setter="set_ripple_speed" getter="get_ripple_speed" default="3.4">
+			Outward propagation speed of interactive contact ripples in meters per second.
+		</member>
+		<member name="ripple_strength" type="float" setter="set_ripple_strength" getter="get_ripple_strength" default="0.32">
+			Base vertical deformation amplitude of interactive contact ripples.
+		</member>
+		<member name="roughness" type="float" setter="set_roughness" getter="get_roughness" default="0.045">
+			Base surface roughness (low values maximize SSR and sky reflections).
+		</member>
+		<member name="shallow_color" type="Color" setter="set_shallow_color" getter="get_shallow_color" default="Color(0.06, 0.34, 0.38, 1)">
+			Shallow water tint and subsurface scattering color.
+		</member>
+		<member name="shore_foam_depth" type="float" setter="set_shore_foam_depth" getter="get_shore_foam_depth" default="0.85">
+			Maximum water depth at which shoreline contact foam forms.
+		</member>
+		<member name="sss_strength" type="float" setter="set_sss_strength" getter="get_sss_strength" default="0.42">
+			Subsurface scattering translucency strength on wave crests.
+		</member>
+		<member name="time_scale" type="float" setter="set_time_scale" getter="get_time_scale" default="1.0">
+			Multiplier for wave simulation speed.
+		</member>
+		<member name="wake_spawn_distance" type="float" setter="set_wake_spawn_distance" getter="get_wake_spawn_distance" default="0.65">
+			Horizontal travel distance inside water required for a moving body to emit the next wake ripple.
+		</member>
+		<member name="water_angular_drag" type="float" setter="set_water_angular_drag" getter="get_water_angular_drag" default="2.8">
+			Rotational damping applied to submerged [RigidBody3D] nodes.
+		</member>
+		<member name="water_clarity" type="float" setter="set_water_clarity" getter="get_water_clarity" default="0.38">
+			Beer-Lambert depth extinction coefficient. Lower values create clearer tropical water; higher values create murkier deep water.
+		</member>
+		<member name="water_drag" type="float" setter="set_water_drag" getter="get_water_drag" default="2.4">
+			Hydrodynamic linear drag applied to submerged [RigidBody3D] nodes.
+		</member>
+		<member name="water_size" type="Vector2" setter="set_water_size" getter="get_water_size" default="Vector2(64, 64)">
+			Width and length of the water plane in meters.
+		</member>
+		<member name="wave_choppiness" type="float" setter="set_wave_choppiness" getter="get_wave_choppiness" default="0.55">
+			Horizontal Gerstner pinch factor that sharpens wave crests.
+		</member>
+		<member name="wave_frequency" type="float" setter="set_wave_frequency" getter="get_wave_frequency" default="0.22">
+			Base spatial frequency of the primary Gerstner wave train.
+		</member>
+		<member name="wave_height" type="float" setter="set_wave_height" getter="get_wave_height" default="0.38">
+			Base vertical amplitude of the Gerstner wave system in meters.
+		</member>
+		<member name="wind_direction" type="Vector2" setter="set_wind_direction" getter="get_wind_direction" default="Vector2(0.82, 0.57)">
+			Normalized 2D XZ direction in which wind drives the wave trains and surface micro-ripples.
+		</member>
+		<member name="wind_speed" type="float" setter="set_wind_speed" getter="get_wind_speed" default="6.5">
+			Wind velocity in meters per second, scaling wave amplitude, wave speed, surface choppiness, and whitecap foam.
+		</member>
+	</members>
+	<signals>
+		<signal name="body_exited_water">
+			<param index="0" name="body" type="Node3D" />
+			<description>
+				Emitted when a [PhysicsBody3D] leaves the water volume.
+			</description>
+		</signal>
+		<signal name="body_splashed">
+			<param index="0" name="body" type="Node3D" />
+			<param index="1" name="impact_speed" type="float" />
+			<param index="2" name="position" type="Vector3" />
+			<description>
+				Emitted when a [CharacterBody3D], [RigidBody3D], or other [PhysicsBody3D] enters the water surface.
+			</description>
+		</signal>
+	</signals>
+	<constants>
+		<constant name="PRESET_CALM_LAKE" value="0" enum="WeatherPreset">
+			Glassy calm lake with gentle ripples and mirror-like reflections.
+		</constant>
+		<constant name="PRESET_BREEZY_COAST" value="1" enum="WeatherPreset">
+			Active coastal swell with moderate wind, crisp foam, and lively waves.
+		</constant>
+		<constant name="PRESET_STORMY_OCEAN" value="2" enum="WeatherPreset">
+			Heavy storm swell with strong wind, tall choppy waves, and intense whitecaps.
+		</constant>
+		<constant name="PRESET_TROPICAL_LAGOON" value="3" enum="WeatherPreset">
+			Crystal-clear turquoise lagoon with bright caustics and soft subsurface scattering.
+		</constant>
+	</constants>
+</class>
