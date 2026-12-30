@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridHLODBuilder" inherits="RefCounted" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Hierarchical LOD proxy builder that merges and simplifies static cluster geometry for long-distance rendering.
+	</brief_description>
+	<description>
+		Combines static meshes within a cluster using SurfaceTool and simplifies them via Godot built-in meshoptimizer, automatically configuring visibility_range distances to cut draw calls beyond 200 m.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

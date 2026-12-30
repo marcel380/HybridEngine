@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridWorldPartitioner" inherits="RefCounted" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Editor and runtime utility that partitions a large 3D scene into spatial chunk sub-scenes and a streaming manifest.
+	</brief_description>
+	<description>
+		Splits spatial children of a source Node3D into grid cells saved as .tscn PackedScenes and generates a JSON manifest directly loadable by HybridWorldStreamer3D.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

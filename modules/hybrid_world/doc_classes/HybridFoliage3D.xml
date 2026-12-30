@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridFoliage3D" inherits="Node3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Cell-partitioned GPU MultiMesh vegetation system with distance LOD, wind, and 16-interactor dynamic bending.
+	</brief_description>
+	<description>
+		Divides thousands of foliage instances into spatial MultiMesh cells with per-cell distance culling and LOD density scaling, weather-coupled wind animation, and up to 16 simultaneous interactive bending volumes.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

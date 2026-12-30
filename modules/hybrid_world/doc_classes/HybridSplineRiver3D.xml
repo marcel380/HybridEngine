@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridSplineRiver3D" inherits="Path3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Path3D-based river generator that carves HybridTerrain3D riverbeds and outputs flowing water geometry and flow vectors.
+	</brief_description>
+	<description>
+		Carves channels into HybridTerrain3D, builds animated flowing river meshes, and exposes world-space flow vectors compatible with HybridWater3D.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

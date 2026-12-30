@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridAutoBatcher" inherits="RefCounted" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Automatic static mesh consolidation utility that merges repeated MeshInstance3D nodes into MultiMeshInstance3D batches.
+	</brief_description>
+	<description>
+		Scans a chunk subtree for repeated mesh/material pairs and consolidates them into GPU-instanced MultiMeshInstance3D nodes while preserving StaticBody3D and CollisionObject3D children.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

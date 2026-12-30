@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridTextureBudgetManager" inherits="Object" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Engine singleton that monitors GPU VRAM usage and regulates LOD bias and deferred texture loading.
+	</brief_description>
+	<description>
+		Tracks real video and texture memory via RenderingServer, adapting GeometryInstance3D lod_bias and gating deferred texture requests to keep VRAM comfortably below target budgets (e.g. 6 GB on 8 GB RX 580).
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

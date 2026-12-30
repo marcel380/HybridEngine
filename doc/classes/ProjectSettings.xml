@@ -1364,6 +1364,21 @@
 		<member name="hybrid_engine/physics/physics_interpolation_3d" type="bool" setter="" getter="" default="false">
 			Active l'interpolation physique 3D lorsque [member hybrid_engine/physics/enhanced_3d_physics] est activé.
 		</member>
+		<member name="hybrid_engine/world/floating_origin_threshold" type="float" setter="" getter="" default="2048.0">
+			Default recenter distance threshold (in meters) used by [HybridFloatingOrigin3D] to maintain precision across large open worlds.
+		</member>
+		<member name="hybrid_engine/world/streamer_frame_budget_ms" type="float" setter="" getter="" default="2.5">
+			Maximum per-frame millisecond budget allocated to [HybridWorldStreamer3D] chunk instantiation and unloading.
+		</member>
+		<member name="hybrid_engine/world/texture_vram_budget_mb" type="int" setter="" getter="" default="6144">
+			Target VRAM ceiling (in MB) monitored by [HybridTextureBudgetManager] for mipmap LOD bias and deferred texture loading.
+		</member>
+		<member name="hybrid_engine/world/tick_scheduler_enabled" type="bool" setter="" getter="" default="true">
+			Enables automatic distance-tiered tick throttling in [HybridTickScheduler].
+		</member>
+		<member name="hybrid_engine/world/volumetric_clouds_enabled" type="bool" setter="" getter="" default="false">
+			Enables 3D raymarched volumetric clouds by default on newly created [HybridSkyWeather3D] nodes.
+		</member>
 		<member name="input/ui_accept" type="Dictionary" setter="" getter="">
 			Default [InputEventAction] to confirm a focused button, menu or list item, or validate input.
 			[b]Note:[/b] Default [code]ui_*[/code] actions cannot be removed as they are necessary for the internal logic of several [Control]s. The events assigned to the action can however be modified.

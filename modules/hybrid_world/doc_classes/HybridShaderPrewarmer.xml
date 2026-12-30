@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridShaderPrewarmer" inherits="Node" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Staggered shader and PSO pre-warming helper to eliminate runtime shader compilation stutter.
+	</brief_description>
+	<description>
+		Collects Material and Shader resources from nodes or directories and compiles them across configurable per-frame batches inside a lightweight offscreen SubViewport.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

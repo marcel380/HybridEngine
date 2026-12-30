@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridWorldStreamer3D" inherits="Node3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Asynchronous chunk-based 3D open-world streamer with predictive prefetch and physics hibernation.
+	</brief_description>
+	<description>
+		Loads and unloads 3D scene chunks asynchronously via ResourceLoader threaded requests within a strict per-frame millisecond budget, prioritizes chunks along camera velocity/direction, and hibernates distant RigidBody3D instances safely.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

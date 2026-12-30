@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridAsyncLoader" inherits="Object" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Engine singleton for non-blocking asynchronous resource and batch loading with real progress tracking.
+	</brief_description>
+	<description>
+		Wraps ResourceLoader threaded loading with priority queuing, frame-budgeted polling, batch callbacks, and 0.0..1.0 progress reporting for smooth loading screens.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

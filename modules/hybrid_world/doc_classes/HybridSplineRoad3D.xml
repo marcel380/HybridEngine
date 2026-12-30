@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridSplineRoad3D" inherits="Path3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Path3D-based road generator that builds ribbon road geometry, optional trimesh collision, and conforms HybridTerrain3D.
+	</brief_description>
+	<description>
+		Samples its Curve3D to generate road meshes and automatically flattens and paints the underlying HybridTerrain3D along the road corridor.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

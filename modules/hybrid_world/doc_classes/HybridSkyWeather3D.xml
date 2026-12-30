@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridSkyWeather3D" inherits="Node3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		All-in-one dynamic day/night sky, weather transition controller, precipitation system, and 3D raymarched volumetric clouds.
+	</brief_description>
+	<description>
+		Manages sun/moon lights with lunar phases, procedural stars, height fog, 6 weather states, global shader parameters for wetness/snow/wind, and RX 580-friendly raymarched 3D volumetric clouds with temporal jitter and cloud shadows.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

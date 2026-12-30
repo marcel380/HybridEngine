@@ -83,6 +83,27 @@ static void _register_hybrid_project_settings() {
 	GLOBAL_DEF(
 			PropertyInfo(Variant::BOOL, "hybrid_engine/physics/physics_interpolation_3d"),
 			false);
+
+	// C. hybrid_engine/world/ (Hybrid Engine 3.0 Open World)
+	GLOBAL_DEF_BASIC(
+			PropertyInfo(Variant::FLOAT, "hybrid_engine/world/floating_origin_threshold", PROPERTY_HINT_RANGE, "64.0,32768.0,64.0,suffix:m"),
+			2048.0);
+
+	GLOBAL_DEF_BASIC(
+			PropertyInfo(Variant::FLOAT, "hybrid_engine/world/streamer_frame_budget_ms", PROPERTY_HINT_RANGE, "0.25,16.0,0.25,suffix:ms"),
+			2.5);
+
+	GLOBAL_DEF_BASIC(
+			PropertyInfo(Variant::INT, "hybrid_engine/world/texture_vram_budget_mb", PROPERTY_HINT_RANGE, "512,32768,256,suffix:MB"),
+			6144);
+
+	GLOBAL_DEF_BASIC(
+			PropertyInfo(Variant::BOOL, "hybrid_engine/world/volumetric_clouds_enabled"),
+			false);
+
+	GLOBAL_DEF(
+			PropertyInfo(Variant::BOOL, "hybrid_engine/world/tick_scheduler_enabled"),
+			true);
 }
 
 void initialize_hybrid_graphics_module(ModuleInitializationLevel p_level) {

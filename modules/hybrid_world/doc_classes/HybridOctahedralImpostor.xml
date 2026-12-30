@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridOctahedralImpostor" inherits="Node3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Single-quad octahedral impostor generator and shader for distant trees and structures.
+	</brief_description>
+	<description>
+		Bakes directional hemi-octahedral albedo and normal atlases from any Mesh and renders them as a camera-facing billboard quad with octahedral view-vector lookup.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

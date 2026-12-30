@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridVolumetricNav3D" inherits="Node3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Native C++ 3D voxel graph and A* pathfinder for flying and underwater AI navigation.
+	</brief_description>
+	<description>
+		Builds a lightweight 3D passability volume supporting solid AABB obstacles, HybridWater3D underwater tagging, 26-neighbor A* search, and line-of-sight path smoothing.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

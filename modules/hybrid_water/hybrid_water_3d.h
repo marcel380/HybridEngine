@@ -269,6 +269,7 @@ public:
 	TypedArray<Node3D> get_overlapping_water_bodies() const;
 	double get_water_time() const { return water_time; }
 	Ref<ShaderMaterial> get_water_material() const { return water_material; }
+	void _on_floating_origin_shifted(const Vector3 &p_delta);
 
 	HybridWater3D();
 	~HybridWater3D();

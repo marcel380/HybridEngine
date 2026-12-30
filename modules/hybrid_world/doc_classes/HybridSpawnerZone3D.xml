@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridSpawnerZone3D" inherits="Node3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Dynamic entity spawner conditioned by biome, time of day, weather state, and active entity budgets.
+	</brief_description>
+	<description>
+		Queries HybridBiomeVolume3D and HybridSkyWeather3D to spawn and despawn PackedScene entities within per-zone and global population limits.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

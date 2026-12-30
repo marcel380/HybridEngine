@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridFloatingOrigin3D" inherits="Node3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Automatic floating-origin rebasing node for large open worlds (>10km x 10km).
+	</brief_description>
+	<description>
+		Monitors a target Node3D or active Camera3D and shifts registered world roots, Jolt physics bodies, particles, HybridTerrain3D, HybridWater3D, and HybridWorldStreamer3D whenever distance exceeds shift_threshold. Maintains double-precision cumulative world offsets and supports optional precision=double builds.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

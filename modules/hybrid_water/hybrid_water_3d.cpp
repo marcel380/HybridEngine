@@ -777,9 +777,23 @@ void HybridWater3D::clear_ripples() {
 	_upload_ripples_to_shader();
 }
 
+void HybridWater3D::_on_floating_origin_shifted(const Vector3 &p_delta) {
+	Vector2 shift_xz(float(p_delta.x), float(p_delta.z));
+	for (int i = 0; i < MAX_RIPPLES; i++) {
+		if (ripples[i].active) {
+			ripples[i].world_xz -= shift_xz;
+		}
+	}
+	for (KeyValue<ObjectID, TrackedBody> &E : tracked_bodies) {
+		E.value.last_pos -= p_delta;
+	}
+	ripples_dirty = true;
+	_upload_ripples_to_shader();
+}
+
 float HybridWater3D::get_water_height_at(const Vector3 &p_world_pos) const {
-	const float base_y = is_inside_tree() ? get_global_position().y : get_position().y;
-	const Vector2 xz(p_world_pos.x, p_world_pos.z);
+	const float base_y = float(is_inside_tree() ? get_global_position().y : get_position().y);
+	const Vector2 xz(float(p_world_pos.x), float(p_world_pos.z));
 	Vector2 g_grad;
 	Vector2 r_grad;
 	const float gy = _eval_gerstner_height_and_slope(xz, water_time, g_grad);
@@ -1150,6 +1164,7 @@ void HybridWater3D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_overlapping_water_bodies"), &HybridWater3D::get_overlapping_water_bodies);
 	ClassDB::bind_method(D_METHOD("get_water_time"), &HybridWater3D::get_water_time);
 	ClassDB::bind_method(D_METHOD("get_water_material"), &HybridWater3D::get_water_material);
+	ClassDB::bind_method(D_METHOD("_on_floating_origin_shifted", "delta"), &HybridWater3D::_on_floating_origin_shifted);
 
 	ADD_GROUP("Water Mesh", "");
 	ADD_PROPERTY(PropertyInfo(Variant::VECTOR2, "water_size", PROPERTY_HINT_NONE, "suffix:m"), "set_water_size", "get_water_size");

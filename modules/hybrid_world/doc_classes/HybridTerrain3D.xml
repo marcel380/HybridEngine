@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridTerrain3D" inherits="Node3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Native chunked LOD 3D terrain with up to 16 splat layers, triplanar slopes, cave holes, and partitioned Jolt HeightMapShape3D physics.
+	</brief_description>
+	<description>
+		Provides block-based multi-LOD terrain meshes, 4 RGBA8 splatmaps (16 smooth blendable material layers) with height contrast and triplanar rock cliffs, weather wetness/snow integration, hole cutouts, and real-time sculpting and painting APIs.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

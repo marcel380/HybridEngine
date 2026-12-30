@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridBiomeVolume3D" inherits="Node3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Priority-based spatial biome volume that smoothly interpolates environment, lighting, weather, LUT, and audio parameters.
+	</brief_description>
+	<description>
+		Evaluates distance-blended weights across overlapping volumes and applies smooth fog, ambient, wind, weather, color adjustment, and reverb transitions to Environment and HybridSkyWeather3D.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

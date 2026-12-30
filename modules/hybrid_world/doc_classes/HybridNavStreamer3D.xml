@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridNavStreamer3D" inherits="Node3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Asynchronous chunked NavigationRegion3D streamer and background navmesh baker.
+	</brief_description>
+	<description>
+		Creates, streams, and asynchronously bakes NavigationRegion3D chunks around the active viewer using NavigationServer3D background baking without main-thread stalls.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

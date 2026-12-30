@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridTickScheduler" inherits="Object" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Engine singleton that throttles registered entity update frequencies (60 Hz, 20 Hz, 5 Hz, sleeping) by distance to camera.
+	</brief_description>
+	<description>
+		Automatically schedules registered Node3D callbacks across 4 distance tiers to save CPU time in dense open worlds.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>
