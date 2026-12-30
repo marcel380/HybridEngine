@@ -27,20 +27,20 @@
 
 namespace {
 
-// 8-wave organic Gerstner spectrum (irrational ratios + wide directional spread)
-// shared 1:1 between CPU buoyancy and GPU vertex shader so water never looks grid-like.
-constexpr int GERSTNER_WAVE_COUNT = 8;
-constexpr float WAVE_ANGLE_OFFSETS[GERSTNER_WAVE_COUNT] = { 0.0f, 0.37f, -0.49f, 0.91f, -1.12f, 0.19f, -0.78f, 1.48f };
-constexpr float WAVE_AMP_WEIGHTS[GERSTNER_WAVE_COUNT] = { 0.30f, 0.21f, 0.15f, 0.11f, 0.085f, 0.065f, 0.045f, 0.035f };
-constexpr float WAVE_FREQ_MULTS[GERSTNER_WAVE_COUNT] = { 0.88f, 1.29f, 1.78f, 2.41f, 3.17f, 4.23f, 5.61f, 7.39f };
-constexpr float WAVE_SPEED_MULTS[GERSTNER_WAVE_COUNT] = { 0.95f, 1.12f, 1.28f, 1.45f, 1.62f, 1.84f, 2.08f, 2.35f };
+// 4 smooth long-wavelength Gerstner swells for vertex displacement + CPU buoyancy
+// (wavelengths stay well above mesh spacing -> ZERO triangular/cubic mesh facets!).
+// Fine waves and capillary ripples are evaluated analytically PER PIXEL in fragment().
+constexpr int GERSTNER_WAVE_COUNT = 4;
+constexpr float WAVE_ANGLE_OFFSETS[GERSTNER_WAVE_COUNT] = { 0.0f, 0.46f, -0.63f, 1.18f };
+constexpr float WAVE_AMP_WEIGHTS[GERSTNER_WAVE_COUNT] = { 0.42f, 0.28f, 0.19f, 0.11f };
+constexpr float WAVE_FREQ_MULTS[GERSTNER_WAVE_COUNT] = { 0.72f, 1.03f, 1.41f, 1.87f };
+constexpr float WAVE_SPEED_MULTS[GERSTNER_WAVE_COUNT] = { 0.92f, 1.08f, 1.24f, 1.42f };
 
-// Built-in Forward+ / Vulkan / D3D12 physically inspired water shader:
-// - 4-wave Gerstner vertex displacement + analytical tangents/normals
-// - 32-slot interactive expanding circular ripple/wake vertex & normal deformation
-// - Screen-space refraction with foreground anti-bleed depth guard
-// - Beer-Lambert depth absorption (shallow turquoise -> deep ocean)
-// - Analytical multi-layer micro-ripples, shoreline & crest foam, caustics, and SSS glow.
+// Built-in Forward+ / Vulkan / D3D12 silky liquid water shader:
+// - Smooth 4-swell Gerstner vertex displacement (zero polygonal/cubic faceting)
+// - Per-pixel C-infinity analytical normals (4 Gerstner swells + 10 rotated smooth capillary wavelets + 32 interactive contact ripples — ZERO grid value-noise!)
+// - Zero white foam by default (no white halo on collisions, crests, or wakes)
+// - True RGB Beer-Lambert volumetric depth absorption, anti-bleed refraction, soft aquamarine caustics, and Snell's Window from below.
 static const char *HYBRID_WATER_SHADER_CODE = R"GLSL(
 shader_type spatial;
 render_mode blend_mix, depth_draw_always, cull_disabled, diffuse_burley, specular_schlick_ggx;
@@ -55,27 +55,27 @@ uniform float u_wave_height = 0.38;
 uniform float u_choppiness = 0.55;
 uniform float u_wave_freq = 0.22;
 
-uniform vec3 u_shallow_color : source_color = vec3(0.06, 0.34, 0.38);
-uniform vec3 u_deep_color : source_color = vec3(0.015, 0.065, 0.13);
-uniform vec3 u_foam_color : source_color = vec3(0.92, 0.96, 0.99);
-uniform float u_clarity = 0.38;
-uniform float u_refraction_strength = 0.032;
-uniform float u_roughness = 0.045;
-uniform float u_metallic = 0.08;
-uniform float u_fresnel_power = 4.2;
-uniform float u_sss_strength = 0.42;
+uniform vec3 u_shallow_color : source_color = vec3(0.025, 0.23, 0.28);
+uniform vec3 u_deep_color : source_color = vec3(0.005, 0.032, 0.078);
+uniform vec3 u_foam_color : source_color = vec3(0.75, 0.88, 0.94);
+uniform float u_clarity = 0.34;
+uniform float u_refraction_strength = 0.038;
+uniform float u_roughness = 0.065;
+uniform float u_metallic = 0.05;
+uniform float u_fresnel_power = 4.6;
+uniform float u_sss_strength = 0.32;
 
-uniform float u_shore_foam_depth = 0.18;
-uniform float u_crest_foam_threshold = 0.78;
-uniform float u_foam_intensity = 0.12;
-uniform float u_caustics_strength = 0.36;
+uniform float u_shore_foam_depth = 0.0;
+uniform float u_crest_foam_threshold = 0.95;
+uniform float u_foam_intensity = 0.0;
+uniform float u_caustics_strength = 0.16;
 
 uniform vec4 u_ripple_pos_time[32];
 uniform vec4 u_ripple_params[32];
 
 varying vec3 v_world_pos;
+varying vec2 v_base_xz;
 varying float v_wave_crest;
-varying float v_ripple_foam;
 
 vec2 rot2(vec2 v, float a) {
 	float c = cos(a);
@@ -83,60 +83,113 @@ vec2 rot2(vec2 v, float a) {
 	return vec2(v.x * c - v.y * s, v.x * s + v.y * c);
 }
 
-float hash21(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
-	return fract(p.x * p.y);
+// Smooth C-infinity trigonometric caustics (no square noise lattice!)
+float smooth_caustics(vec2 xz, float t) {
+	float s1 = sin(xz.x * 1.45 + xz.y * 0.85 + t * 1.35);
+	float s2 = sin(xz.x * -0.95 + xz.y * 1.62 - t * 1.12);
+	float s3 = sin(xz.x * 0.62 - xz.y * 1.28 + t * 0.94);
+	float s4 = sin(xz.x * 2.15 + xz.y * 1.75 - t * 1.68);
+	float v = abs(s1 + s2) * 0.5 + abs(s3 + s4) * 0.5;
+	return pow(clamp(1.0 - v * 0.58, 0.0, 1.0), 3.2);
 }
 
-float vnoise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	vec2 u = f * f * (3.0 - 2.0 * f);
-	float a = hash21(i);
-	float b = hash21(i + vec2(1.0, 0.0));
-	float c = hash21(i + vec2(0.0, 1.0));
-	float d = hash21(i + vec2(1.0, 1.0));
-	return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
-}
+// Evaluates exact smooth analytical gradient of the 4 Gerstner swells + 10 rotated liquid capillary wavelets.
+vec2 eval_liquid_gradient(vec2 xz, vec2 wdir, float t, float wind_factor, float base_amp, float dist_aa) {
+	float angles[4] = { 0.0, 0.46, -0.63, 1.18 };
+	float weights[4] = { 0.42, 0.28, 0.19, 0.11 };
+	float fmults[4] = { 0.72, 1.03, 1.41, 1.87 };
+	float smults[4] = { 0.92, 1.08, 1.24, 1.42 };
 
-float fbm2(vec2 p) {
-	float v = 0.0;
-	float amp = 0.5;
-	mat2 m = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8));
-	for (int i = 0; i < 3; i++) {
-		v += amp * vnoise(p);
-		p = m * p * 2.04;
-		amp *= 0.5;
+	vec2 grad = vec2(0.0);
+	for (int i = 0; i < 4; i++) {
+		vec2 dir = rot2(wdir, angles[i]);
+		float k = max(u_wave_freq * fmults[i], 0.01);
+		float amp = base_amp * weights[i];
+		float speed = sqrt(9.81 * k) * smults[i] * wind_factor * 0.42;
+		float phase = dot(dir, xz) * k - t * speed;
+		grad += dir * (amp * k * cos(phase));
 	}
-	return v;
+
+	// 10 C-infinity rotated capillary liquid wavelets (domain-warped smoothly by macro swells — ZERO grid artifacts!)
+	vec2 warped_xz = xz + grad * 0.85;
+	float cap_strength = clamp(0.055 + u_wind_speed * 0.008, 0.04, 0.19) * (0.22 + 0.78 * dist_aa);
+	float cap_angles[10] = { 0.21, -0.34, 0.79, -1.07, 1.43, -1.69, 2.04, -2.38, 0.52, -0.88 };
+	float cap_freqs[10]  = { 1.15,  1.58, 2.07,  2.69, 3.41,  4.28, 5.37,  6.72, 8.35, 10.4 };
+	float cap_amps[10]   = { 0.22,  0.19, 0.16,  0.13, 0.10,  0.08, 0.06,  0.045, 0.032, 0.022 };
+
+	for (int j = 0; j < 10; j++) {
+		vec2 cdir = rot2(wdir, cap_angles[j]);
+		float ck = cap_freqs[j];
+		float cspeed = sqrt(9.81 * ck) * (0.36 + u_wind_speed * 0.032);
+		// Fade out finest wavelets with camera distance for silky-clean horizon
+		float freq_aa = (j >= 6) ? dist_aa : (0.35 + 0.65 * dist_aa);
+		float cphase = dot(cdir, warped_xz) * ck - t * cspeed + float(j) * 1.7;
+		// Steepened organic wave profile: exp(sin) derivative gives smooth rounded troughs & natural liquid crests
+		float s = sin(cphase);
+		float c = cos(cphase);
+		float slope = c * exp(s * 0.45 - 0.25);
+		grad += cdir * (cap_amps[j] * ck * slope * cap_strength * freq_aa * 0.28);
+	}
+
+	return grad;
 }
 
-float caustics_pattern(vec2 xz, float t) {
-	vec2 p1 = xz * 0.48 + vec2(t * 0.16, t * 0.11);
-	vec2 p2 = xz * 0.63 - vec2(t * 0.13, -t * 0.19);
-	float n1 = abs(vnoise(p1) * 2.0 - 1.0);
-	float n2 = abs(vnoise(p2) * 2.0 - 1.0);
-	float c = pow(1.0 - min(n1, n2), 5.0);
-	return clamp(c, 0.0, 1.0);
+// Evaluates exact smooth analytical gradient of the 32 interactive contact ripples per pixel!
+vec2 eval_ripples_gradient(vec2 xz, float t) {
+	vec2 rip_grad = vec2(0.0);
+	for (int i = 0; i < 32; i++) {
+		vec4 rp = u_ripple_params[i];
+		if (rp.w < 0.5) {
+			continue;
+		}
+		vec4 pt = u_ripple_pos_time[i];
+		float age = t - pt.z;
+		if (age < 0.0 || age > 8.0) {
+			continue;
+		}
+		vec2 diff = xz - pt.xy;
+		float dist = length(diff);
+		if (dist < 0.001) {
+			continue;
+		}
+		float speed = rp.y;
+		float decay = rp.z;
+		float ring_r = age * speed;
+		float band = max(rp.x * (0.85 + age * 0.38), 0.45);
+		float delta_r = dist - ring_r;
+		float env = exp(-age * decay) * exp(-(delta_r * delta_r) / (band * band));
+		if (env < 0.002) {
+			continue;
+		}
+		float k_rip = 3.4 / max(rp.x, 0.65);
+		float ph = delta_r * k_rip;
+		float dh_dr = sin(ph) * k_rip * pt.w * env;
+		rip_grad += (diff / dist) * dh_dr;
+	}
+	// Smoothly bound ripple normal slopes so collisions create organic liquid rings without white sky-glare spikes.
+	float g_len = length(rip_grad);
+	if (g_len > 0.0001) {
+		rip_grad *= (1.0 / (1.0 + g_len * 1.45));
+	}
+	return rip_grad;
 }
 
 void vertex() {
 	vec3 world_base = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_base_xz = world_base.xz;
 	vec2 wdir = length(u_wind_dir) > 0.001 ? normalize(u_wind_dir) : vec2(1.0, 0.0);
 	float wind_factor = clamp(0.28 + u_wind_speed * 0.115, 0.18, 3.2);
 	float base_amp = u_wave_height * clamp(0.28 + u_wind_speed * 0.105, 0.16, 2.4);
 
-	float angles[8] = { 0.0, 0.37, -0.49, 0.91, -1.12, 0.19, -0.78, 1.48 };
-	float weights[8] = { 0.30, 0.21, 0.15, 0.11, 0.085, 0.065, 0.045, 0.035 };
-	float fmults[8] = { 0.88, 1.29, 1.78, 2.41, 3.17, 4.23, 5.61, 7.39 };
-	float smults[8] = { 0.95, 1.12, 1.28, 1.45, 1.62, 1.84, 2.08, 2.35 };
+	float angles[4] = { 0.0, 0.46, -0.63, 1.18 };
+	float weights[4] = { 0.42, 0.28, 0.19, 0.11 };
+	float fmults[4] = { 0.72, 1.03, 1.41, 1.87 };
+	float smults[4] = { 0.92, 1.08, 1.24, 1.42 };
 
 	vec3 disp = vec3(0.0);
-	vec2 grad = vec2(0.0);
 	float crest_acc = 0.0;
 
-	for (int i = 0; i < 8; i++) {
+	for (int i = 0; i < 4; i++) {
 		vec2 dir = rot2(wdir, angles[i]);
 		float k = max(u_wave_freq * fmults[i], 0.01);
 		float amp = base_amp * weights[i];
@@ -145,20 +198,15 @@ void vertex() {
 		float s = sin(phase);
 		float c = cos(phase);
 
-		float horiz = min(amp * u_choppiness * 0.42, 0.26 / k);
-
+		float horiz = min(amp * u_choppiness * 0.36, 0.22 / k);
 		disp.x += dir.x * horiz * c;
 		disp.z += dir.y * horiz * c;
 		disp.y += amp * s;
-
-		grad += dir * (amp * k * c);
-		crest_acc += max(s, 0.0) * weights[i] * (0.75 + 0.35 * float(i) / 7.0);
+		crest_acc += max(s, 0.0) * weights[i];
 	}
 
-	// Interactive contact ripples & wakes (32 slots)
+	// Interactive contact ripples & wakes (smooth Gaussian-windowed circular wave rings)
 	float rip_y = 0.0;
-	vec2 rip_grad = vec2(0.0);
-	float rip_foam = 0.0;
 	for (int i = 0; i < 32; i++) {
 		vec4 rp = u_ripple_params[i];
 		if (rp.w < 0.5) {
@@ -169,77 +217,45 @@ void vertex() {
 		if (age < 0.0 || age > 8.0) {
 			continue;
 		}
-		vec2 diff = world_base.xz - pt.xy;
-		float dist = length(diff);
-		float speed = rp.y;
-		float decay = rp.z;
-		float ring_r = age * speed;
+		float dist = length(world_base.xz - pt.xy);
+		float ring_r = age * rp.y;
 		float band = max(rp.x * (0.85 + age * 0.38), 0.45);
 		float delta_r = dist - ring_r;
-		float env = exp(-age * decay) * exp(-(delta_r * delta_r) / (band * band));
+		float env = exp(-age * rp.z) * exp(-(delta_r * delta_r) / (band * band));
 		if (env < 0.002) {
 			continue;
 		}
-		float k_rip = 4.6 / max(rp.x, 0.45);
-		float ph = delta_r * k_rip;
-		float h_val = -cos(ph) * pt.w * env;
-		rip_y += h_val;
-
-		if (dist > 0.001) {
-			float dh_dr = sin(ph) * k_rip * pt.w * env;
-			rip_grad += (diff / dist) * dh_dr;
-		}
-		rip_foam += clamp(abs(h_val) * 3.8, 0.0, 1.0);
+		float k_rip = 3.4 / max(rp.x, 0.65);
+		rip_y += -cos(delta_r * k_rip) * pt.w * env;
 	}
 
-	disp.y += rip_y;
-	grad += rip_grad;
-
+	// Smooth C-infinity soft-clamp on vertex ripple height prevents triangular polygon spikes on heavy collisions!
+	float soft_rip_y = rip_y / (1.0 + abs(rip_y) * 4.5);
+	disp.y += soft_rip_y;
 	VERTEX += (inverse(MODEL_MATRIX) * vec4(disp, 0.0)).xyz;
-	vec3 world_n = normalize(vec3(-grad.x, 1.0, -grad.y));
-	NORMAL = normalize((inverse(MODEL_MATRIX) * vec4(world_n, 0.0)).xyz);
+	// Keep base plane up-normal for clean tangent basis; exact C-infinity surface normal is computed per pixel in fragment()!
+	NORMAL = vec3(0.0, 1.0, 0.0);
 
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_wave_crest = crest_acc;
-	v_ripple_foam = clamp(rip_foam, 0.0, 1.0);
 }
 
 void fragment() {
 	vec2 wdir = length(u_wind_dir) > 0.001 ? normalize(u_wind_dir) : vec2(1.0, 0.0);
-	float flow = u_time * (0.11 + u_wind_speed * 0.022);
+	float wind_factor = clamp(0.28 + u_wind_speed * 0.115, 0.18, 3.2);
+	float base_amp = u_wave_height * clamp(0.28 + u_wind_speed * 0.105, 0.16, 2.4);
 	float cam_dist = length(CAMERA_POSITION_WORLD - v_world_pos);
-	// Smoothly attenuate high-frequency micro-normals with distance to prevent distant pixel shimmering.
-	float dist_aa = 1.0 - smoothstep(22.0, 95.0, cam_dist);
+	float dist_aa = 1.0 - smoothstep(18.0, 88.0, cam_dist);
 
-	// Domain-warped 3-layer organic micro-wave normals (zero grid repetition)
-	vec2 warp = vec2(
-		fbm2(v_world_pos.xz * 0.14 + wdir * (flow * 0.35)),
-		fbm2(v_world_pos.xz * 0.14 - rot2(wdir, 1.15) * (flow * 0.29) + vec2(7.3, 4.1))
-	) * 0.65;
+	// Exact C-infinity per-pixel liquid normal (completely eliminates triangular/cubic facets!)
+	vec2 total_grad = eval_liquid_gradient(v_world_pos.xz, wdir, u_time, wind_factor, base_amp, dist_aa);
+	total_grad += eval_ripples_gradient(v_world_pos.xz, u_time);
 
-	vec2 uv_a = v_world_pos.xz * 0.34 + warp + wdir * flow;
-	vec2 uv_b = v_world_pos.xz * 0.78 - warp * 0.6 - rot2(wdir, 0.68) * (flow * 0.76);
-	vec2 uv_c = v_world_pos.xz * 1.65 + rot2(wdir, -0.92) * (flow * 1.18);
-	float eps = 0.09;
-	float ha = fbm2(uv_a);
-	float hax = fbm2(uv_a + vec2(eps, 0.0));
-	float haz = fbm2(uv_a + vec2(0.0, eps));
-	float hb = fbm2(uv_b);
-	float hbx = fbm2(uv_b + vec2(eps, 0.0));
-	float hbz = fbm2(uv_b + vec2(0.0, eps));
-	float hc = fbm2(uv_c);
-	float hcx = fbm2(uv_c + vec2(eps, 0.0));
-	float hcz = fbm2(uv_c + vec2(0.0, eps));
-
-	float detail_scale = clamp(0.14 + u_wind_speed * 0.020, 0.12, 0.52);
-	vec2 grad_a = vec2(hax - ha, haz - ha) / eps;
-	vec2 grad_b = vec2(hbx - hb, hbz - hb) / eps;
-	vec2 grad_c = vec2(hcx - hc, hcz - hc) / eps;
-	vec2 micro_grad = (grad_a * 0.52 + grad_b * 0.33 * (0.4 + 0.6 * dist_aa) + grad_c * 0.15 * dist_aa) * detail_scale;
-
-	vec3 micro_n = normalize(vec3(-micro_grad.x, -micro_grad.y, 1.0));
-	NORMAL_MAP = micro_n * 0.5 + 0.5;
-	NORMAL_MAP_DEPTH = mix(0.32, 0.82, dist_aa);
+	vec3 world_n = normalize(vec3(-total_grad.x, 1.0, -total_grad.y));
+	if (!FRONT_FACING) {
+		world_n = -world_n;
+	}
+	NORMAL = normalize((VIEW_MATRIX * vec4(world_n, 0.0)).xyz);
 
 	// Depth reconstruction (Godot 4.x Forward+ Vulkan/D3D12)
 	float raw_depth = texture(depth_texture, SCREEN_UV).r;
@@ -249,8 +265,8 @@ void fragment() {
 	float water_depth = -VERTEX.z;
 	float depth_diff = max(scene_depth - water_depth, 0.0);
 
-	// Screen-space refraction with foreground anti-bleed guard
-	vec2 refr_offset = micro_grad * u_refraction_strength * clamp(depth_diff * 0.75, 0.0, 1.0);
+	// Silky screen-space refraction with foreground anti-bleed guard
+	vec2 refr_offset = total_grad * u_refraction_strength * clamp(depth_diff * 0.65, 0.0, 1.0);
 	vec2 refr_uv = clamp(SCREEN_UV + refr_offset, vec2(0.002), vec2(0.998));
 	float refr_raw_depth = texture(depth_texture, refr_uv).r;
 	vec4 refr_view = INV_PROJECTION_MATRIX * vec4(refr_uv * 2.0 - 1.0, refr_raw_depth, 1.0);
@@ -262,56 +278,58 @@ void fragment() {
 	}
 	vec3 refracted_bg = texture(screen_texture, refr_uv).rgb;
 
-	// True 3D spectral Beer-Lambert depth absorption (red absorbs fastest, then green, then blue)
+	// True 3D spectral Beer-Lambert depth absorption (deep aquatic gradient — NEVER blows out to white!)
 	float safe_depth = max(refr_depth_diff, 0.0);
 	float clarity = max(u_clarity, 0.05);
-	vec3 spectral_trans = exp(-safe_depth * vec3(0.72, 0.28, 0.16) * clarity * 1.65);
-	float depth_t = 1.0 - exp(-safe_depth * clarity * 0.65);
+	vec3 spectral_trans = exp(-safe_depth * vec3(0.88, 0.34, 0.20) * clarity * 1.65);
+	float depth_t = 1.0 - exp(-safe_depth * clarity * 0.72);
 
-	// Underwater caustics in shallow-to-mid depth
-	float caust = caustics_pattern(v_world_pos.xz + micro_grad * 1.5, u_time);
-	float shallow_caust_mask = exp(-safe_depth * 0.32) * u_caustics_strength;
-	vec3 lit_bed = refracted_bg + vec3(0.55, 0.82, 0.92) * caust * shallow_caust_mask;
+	// Subtle tinted underwater caustics (modulated by bed luminance so collisions NEVER turn white!)
+	float caust = smooth_caustics(v_world_pos.xz + total_grad * 0.9, u_time);
+	float shallow_caust_mask = smoothstep(0.05, 0.45, safe_depth) * exp(-safe_depth * 0.38) * u_caustics_strength;
+	vec3 lit_bed = refracted_bg * (vec3(1.0) + vec3(0.18, 0.42, 0.48) * caust * shallow_caust_mask);
 
-	// Deep volume color + depth-attenuated refracted seabed (gives genuine 3D depth volume!)
+	// Rich deep volumetric water color + spectral transmitted lakebed
 	vec3 volume_col = mix(u_shallow_color, u_deep_color, clamp(depth_t, 0.0, 1.0));
 	vec3 transmitted = lit_bed * spectral_trans;
-	vec3 under_color = mix(volume_col, transmitted + volume_col * (1.0 - spectral_trans) * 0.55, clamp(max(spectral_trans.b, 0.12), 0.0, 1.0));
+	vec3 under_color = transmitted + volume_col * (vec3(1.0) - spectral_trans);
 
-	// Schlick Fresnel reflection & thin-crest subsurface scattering (SSS)
-	vec3 view_n = normalize(FRONT_FACING ? NORMAL : -NORMAL);
-	float ndv = clamp(dot(view_n, normalize(VIEW)), 0.0, 1.0);
+	// Physically balanced Fresnel & gentle emerald SSS on wave crests
+	float ndv = clamp(dot(NORMAL, normalize(VIEW)), 0.0, 1.0);
 	float fresnel = clamp(0.02 + 0.98 * pow(1.0 - ndv, u_fresnel_power), 0.0, 1.0);
-	vec3 sss_glow = u_shallow_color * (1.45 * u_sss_strength * clamp(v_wave_crest, 0.0, 1.0) * (1.0 - ndv * 0.5));
+	vec3 sss_glow = u_shallow_color * (0.75 * u_sss_strength * clamp(v_wave_crest, 0.0, 1.0) * (1.0 - ndv * 0.45));
 
-	vec3 final_color;
-	if (FRONT_FACING) {
-		final_color = mix(under_color + sss_glow, volume_col * 1.12, fresnel * 0.42);
-	} else {
-		// Looking UP from underwater: Snell's Window (bright sky circle overhead, deep reflection at grazing angles)
-		float snell_window = smoothstep(0.32, 0.72, ndv);
-		final_color = mix(u_deep_color * 1.1, refracted_bg * vec3(0.68, 0.92, 1.0), snell_window * 0.85);
+	// Optional foam ONLY if user explicitly raises u_foam_intensity > 0 in Inspector (0.0 by default = ZERO white!)
+	float total_foam = 0.0;
+	if (FRONT_FACING && u_foam_intensity > 0.001) {
+		float shore_band = (u_shore_foam_depth > 0.01) ? (1.0 - smoothstep(0.0, u_shore_foam_depth, depth_diff)) : 0.0;
+		float crest_f = smoothstep(u_crest_foam_threshold, u_crest_foam_threshold + 0.25, v_wave_crest) * clamp((u_wind_speed - 10.0) * 0.06, 0.0, 0.6);
+		total_foam = clamp((shore_band * 0.35 + crest_f) * u_foam_intensity, 0.0, 0.45);
 	}
 
-	// Ultra-subtle translucent foam (no harsh chalky white rings!)
-	float foam_n1 = fbm2(v_world_pos.xz * 1.15 + warp * 1.2 + wdir * (flow * 0.45));
-	float foam_n2 = fbm2(v_world_pos.xz * 2.8 - rot2(wdir, 0.85) * (flow * 0.35));
-	float foam_lace = foam_n1 * 0.6 + foam_n2 * 0.4;
-	float shore_band = 1.0 - smoothstep(0.0, max(u_shore_foam_depth, 0.04), depth_diff);
-	float shore_foam = smoothstep(0.55, 0.88, shore_band * 0.75 + (foam_lace - 0.35) * 0.45) * shore_band * 0.45;
-	float crest_foam = smoothstep(u_crest_foam_threshold, u_crest_foam_threshold + 0.28, v_wave_crest + (foam_lace - 0.5) * 0.22) * clamp((u_wind_speed - 7.0) * 0.07, 0.0, 0.85);
-	float wake_foam = smoothstep(0.32, 0.85, v_ripple_foam * (0.55 + foam_lace * 0.5)) * 0.55;
-	float total_foam = FRONT_FACING ? clamp((shore_foam + crest_foam + wake_foam) * u_foam_intensity, 0.0, 0.68) : 0.0;
+	// Put already-lit transmitted underwater refraction in EMISSION (prevents double-lighting into white on collisions!),
+	// while ALBEDO stays dark deep-water scattering so PBR adds ONLY clean sky/SSR reflections & realistic specular glints.
+	float aa_roughness = mix(max(u_roughness, 0.14), max(u_roughness, 0.085), dist_aa);
 
-	// Distance-stabilized roughness avoids specular pixel flicker far away
-	float aa_roughness = mix(max(u_roughness, 0.14), u_roughness, dist_aa);
-
-	ALBEDO = mix(final_color, u_foam_color, total_foam);
-	METALLIC = mix(u_metallic, 0.0, total_foam);
-	ROUGHNESS = mix(aa_roughness, 0.65, total_foam);
-	SPECULAR = mix(0.95, 0.35, total_foam);
-	// Soft smooth shoreline alpha so water blends organically into banks & submerged objects
-	ALPHA = FRONT_FACING ? clamp(smoothstep(0.0, 0.09, depth_diff) * 0.94 + total_foam * 0.4, 0.0, 0.98) : 0.88;
+	if (FRONT_FACING) {
+		vec3 refracted_term = (under_color + sss_glow) * (1.0 - fresnel * 0.58) * (1.0 - total_foam);
+		EMISSION = refracted_term;
+		ALBEDO = mix(u_deep_color * 0.42 + u_shallow_color * 0.12, u_foam_color, total_foam);
+		METALLIC = mix(u_metallic, 0.0, total_foam);
+		ROUGHNESS = mix(aa_roughness, 0.65, total_foam);
+		SPECULAR = mix(0.36, 0.20, total_foam);
+		// Seamless thin contact feathering -> ZERO white halo and ZERO sharp edge on colliding bodies!
+		ALPHA = clamp(smoothstep(0.0, 0.06, depth_diff), 0.0, 1.0);
+	} else {
+		// Looking UP from underwater: pure liquid Snell's Window with zero double-lighting
+		float snell_window = smoothstep(0.28, 0.72, ndv);
+		EMISSION = mix(u_deep_color * 0.85, refracted_bg * vec3(0.48, 0.82, 0.92), snell_window * 0.86);
+		ALBEDO = u_deep_color * 0.22;
+		METALLIC = 0.0;
+		ROUGHNESS = 0.12;
+		SPECULAR = 0.20;
+		ALPHA = 0.96;
+	}
 }
 )GLSL";
 
@@ -600,8 +618,8 @@ void HybridWater3D::_on_area_body_entered(Node3D *p_body) {
 
 	const Vector3 pos = p_body->get_global_position();
 	if (interactive_ripples_enabled) {
-		const float str = CLAMP(ripple_strength * (0.65f + impact_speed * 0.14f), 0.12f, 1.35f);
-		const float rad = CLAMP(0.95f + impact_speed * 0.08f, 0.7f, 2.6f);
+		const float str = CLAMP(ripple_strength * (0.35f + impact_speed * 0.06f), 0.06f, 0.32f);
+		const float rad = CLAMP(1.15f + impact_speed * 0.09f, 0.9f, 2.8f);
 		add_ripple(pos, str, rad);
 	}
 	emit_signal(SNAME("body_splashed"), p_body, impact_speed, pos);
@@ -641,8 +659,8 @@ void HybridWater3D::_step_water_interactions(double p_delta) {
 			if (E.value.dist_accum >= MAX(wake_spawn_distance, 0.15f)) {
 				E.value.dist_accum = 0.0f;
 				float speed_est = (p_delta > 0.0001) ? float(horiz_move / p_delta) : 2.0f;
-				float wake_str = CLAMP(ripple_strength * (0.45f + speed_est * 0.06f), 0.10f, 0.95f);
-				add_ripple(Vector3(pos.x, surface_y, pos.z), wake_str, 0.9f);
+				float wake_str = CLAMP(ripple_strength * (0.28f + speed_est * 0.04f), 0.04f, 0.22f);
+				add_ripple(Vector3(pos.x, surface_y, pos.z), wake_str, 1.15f);
 			}
 		}
 		E.value.last_pos = pos;
@@ -723,7 +741,7 @@ float HybridWater3D::_eval_ripples_height_and_slope(const Vector2 &p_world_xz, d
 		if (env < 0.002f) {
 			continue;
 		}
-		const float k_rip = 4.6f / MAX(r.radius, 0.45f);
+		const float k_rip = 3.4f / MAX(r.radius, 0.65f);
 		const float ph = delta_r * k_rip;
 		y += -Math::cos(ph) * r.strength * env;
 		if (dist > 0.001f) {
@@ -796,62 +814,63 @@ void HybridWater3D::apply_weather_preset(int p_preset) {
 	switch (p_preset) {
 		case PRESET_CALM_LAKE:
 			wind_speed = 2.2f;
-			wave_height = 0.14f;
-			wave_choppiness = 0.25f;
-			wave_frequency = 0.26f;
-			shallow_color = Color(0.05f, 0.26f, 0.30f);
-			deep_color = Color(0.01f, 0.042f, 0.085f);
-			underwater_tint = Color(0.025f, 0.19f, 0.25f);
-			water_clarity = 0.38f;
-			roughness = 0.025f;
-			shore_foam_depth = 0.12f;
-			foam_intensity = 0.04f;
-			sss_strength = 0.25f;
+			wave_height = 0.12f;
+			wave_choppiness = 0.22f;
+			wave_frequency = 0.24f;
+			shallow_color = Color(0.025f, 0.21f, 0.25f);
+			deep_color = Color(0.004f, 0.028f, 0.068f);
+			underwater_tint = Color(0.018f, 0.16f, 0.22f);
+			water_clarity = 0.36f;
+			roughness = 0.045f;
+			shore_foam_depth = 0.0f;
+			foam_intensity = 0.0f;
+			caustics_strength = 0.14f;
+			sss_strength = 0.20f;
 			break;
 		case PRESET_BREEZY_COAST:
-			wind_speed = 7.5f;
-			wave_height = 0.42f;
-			wave_choppiness = 0.58f;
-			wave_frequency = 0.21f;
-			shallow_color = Color(0.045f, 0.33f, 0.39f);
-			deep_color = Color(0.012f, 0.062f, 0.135f);
-			underwater_tint = Color(0.03f, 0.24f, 0.30f);
+			wind_speed = 7.2f;
+			wave_height = 0.36f;
+			wave_choppiness = 0.48f;
+			wave_frequency = 0.20f;
+			shallow_color = Color(0.022f, 0.24f, 0.30f);
+			deep_color = Color(0.005f, 0.036f, 0.088f);
+			underwater_tint = Color(0.02f, 0.20f, 0.27f);
 			water_clarity = 0.32f;
-			roughness = 0.045f;
-			shore_foam_depth = 0.18f;
-			foam_intensity = 0.12f;
-			crest_foam_threshold = 0.78f;
-			sss_strength = 0.45f;
+			roughness = 0.065f;
+			shore_foam_depth = 0.0f;
+			foam_intensity = 0.0f;
+			caustics_strength = 0.16f;
+			sss_strength = 0.32f;
 			break;
 		case PRESET_STORMY_OCEAN:
-			wind_speed = 18.5f;
-			wave_height = 1.15f;
-			wave_choppiness = 0.92f;
+			wind_speed = 18.0f;
+			wave_height = 1.05f;
+			wave_choppiness = 0.78f;
 			wave_frequency = 0.14f;
-			shallow_color = Color(0.05f, 0.16f, 0.21f);
-			deep_color = Color(0.008f, 0.028f, 0.062f);
-			underwater_tint = Color(0.02f, 0.11f, 0.16f);
-			water_clarity = 0.58f;
-			roughness = 0.09f;
-			shore_foam_depth = 0.30f;
-			foam_intensity = 0.36f;
-			crest_foam_threshold = 0.58f;
-			sss_strength = 0.52f;
+			shallow_color = Color(0.025f, 0.12f, 0.17f);
+			deep_color = Color(0.004f, 0.018f, 0.048f);
+			underwater_tint = Color(0.015f, 0.09f, 0.14f);
+			water_clarity = 0.56f;
+			roughness = 0.11f;
+			shore_foam_depth = 0.0f;
+			foam_intensity = 0.0f;
+			caustics_strength = 0.08f;
+			sss_strength = 0.38f;
 			break;
 		case PRESET_TROPICAL_LAGOON:
-			wind_speed = 4.2f;
-			wave_height = 0.22f;
-			wave_choppiness = 0.35f;
-			wave_frequency = 0.24f;
-			shallow_color = Color(0.06f, 0.58f, 0.60f);
-			deep_color = Color(0.015f, 0.16f, 0.32f);
-			underwater_tint = Color(0.04f, 0.36f, 0.42f);
+			wind_speed = 4.0f;
+			wave_height = 0.20f;
+			wave_choppiness = 0.30f;
+			wave_frequency = 0.22f;
+			shallow_color = Color(0.03f, 0.42f, 0.46f);
+			deep_color = Color(0.008f, 0.11f, 0.24f);
+			underwater_tint = Color(0.025f, 0.30f, 0.36f);
 			water_clarity = 0.18f;
-			roughness = 0.035f;
-			shore_foam_depth = 0.14f;
-			foam_intensity = 0.08f;
-			caustics_strength = 0.55f;
-			sss_strength = 0.65f;
+			roughness = 0.055f;
+			shore_foam_depth = 0.0f;
+			foam_intensity = 0.0f;
+			caustics_strength = 0.22f;
+			sss_strength = 0.42f;
 			break;
 		default:
 			break;
@@ -959,7 +978,7 @@ void HybridWater3D::set_sss_strength(float p_strength) {
 }
 
 void HybridWater3D::set_shore_foam_depth(float p_depth) {
-	shore_foam_depth = CLAMP(p_depth, 0.05f, 5.0f);
+	shore_foam_depth = CLAMP(p_depth, 0.0f, 5.0f);
 	_sync_shader_parameters();
 }
 

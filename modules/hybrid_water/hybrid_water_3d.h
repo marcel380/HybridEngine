@@ -82,22 +82,22 @@ private:
 	float wave_frequency = 0.22f;
 	float time_scale = 1.0f;
 
-	// Optics & Shading
-	Color shallow_color = Color(0.06f, 0.34f, 0.38f, 1.0f);
-	Color deep_color = Color(0.015f, 0.065f, 0.13f, 1.0f);
-	Color foam_color = Color(0.92f, 0.96f, 0.99f, 1.0f);
-	float water_clarity = 0.38f;
-	float refraction_strength = 0.032f;
-	float roughness = 0.045f;
-	float metallic = 0.08f;
-	float fresnel_power = 4.2f;
-	float sss_strength = 0.42f;
+	// Optics & Shading (pure liquid glass — zero chalky white)
+	Color shallow_color = Color(0.025f, 0.23f, 0.28f, 1.0f);
+	Color deep_color = Color(0.005f, 0.032f, 0.078f, 1.0f);
+	Color foam_color = Color(0.75f, 0.88f, 0.94f, 1.0f);
+	float water_clarity = 0.34f;
+	float refraction_strength = 0.038f;
+	float roughness = 0.065f;
+	float metallic = 0.05f;
+	float fresnel_power = 4.6f;
+	float sss_strength = 0.32f;
 
-	// Foam & Caustics (subtle by default — no thick white collars)
-	float shore_foam_depth = 0.18f;
-	float crest_foam_threshold = 0.78f;
-	float foam_intensity = 0.12f;
-	float caustics_strength = 0.36f;
+	// Foam & Caustics (foam off by default — zero white on collision)
+	float shore_foam_depth = 0.0f;
+	float crest_foam_threshold = 0.95f;
+	float foam_intensity = 0.0f;
+	float caustics_strength = 0.16f;
 
 	// Volumetric Underwater Immersion (when camera dives below wave surface)
 	bool underwater_effect_enabled = true;
