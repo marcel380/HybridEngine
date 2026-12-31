@@ -55,6 +55,15 @@ def get_doc_classes():
         "HybridGameWikiExporter",
         "HybridUIAccessibilityAudit",
         "HybridGuidedTour",
+        "HybridAssetCooker",
+        "HybridGamePatcher",
+        "HybridModManager",
+        "HybridAccessibility",
+        "HybridPackageIntegrity",
+        "HybridControlsScreen",
+        "HybridSmokeBot",
+        "HybridSafeBoot",
+        "HybridReleaseTools",
     ]
 
 

@@ -1,5 +1,5 @@
 short_name = "godot"
-name = "Hybridengine 3.0.0"
+name = "Hybridengine 4.0.0"
 major = 4
 minor = 8
 patch = 0

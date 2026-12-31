@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridGamePatcher" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Differential binary patch generator and SHA-256 verified applier for exported games.
+	</brief_description>
+	<description>
+		Computes file deltas between two build directories into a compact .patch.zip and applies patches with cryptographic SHA-256 verification.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

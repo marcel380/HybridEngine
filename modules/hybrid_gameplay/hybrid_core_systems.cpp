@@ -8,11 +8,14 @@
 #include "hybrid_core_systems.h"
 
 #include "core/input/input.h"
+#include "core/input/input_event.h"
+#include "core/input/input_map.h"
 #include "core/io/file_access.h"
 #include "core/io/json.h"
 #include "core/object/class_db.h"
 #include "core/os/os.h"
 #include "core/os/time.h"
+#include "servers/display/display_server.h"
 
 // ======================== HybridEventBus (#66) ========================
 
@@ -191,10 +194,156 @@ void HybridInputManager::trigger_rumble(int p_device_id, float p_weak, float p_s
 	}
 }
 
+int HybridInputManager::detect_keyboard_layout() {
+	DisplayServer *ds = DisplayServer::get_singleton();
+	if (ds) {
+		const int idx = ds->keyboard_get_current_layout();
+		if (idx >= 0) {
+			const String lname = (ds->keyboard_get_layout_name(idx) + " " + ds->keyboard_get_layout_language(idx)).to_lower();
+			if (lname.contains("french") || lname.contains("belgian") || lname.contains("azerty") || lname.contains("fr")) {
+				keyboard_layout = LAYOUT_AZERTY;
+				return int(keyboard_layout);
+			}
+			if (lname.contains("german") || lname.contains("qwertz") || lname.contains("de")) {
+				keyboard_layout = LAYOUT_QWERTZ;
+				return int(keyboard_layout);
+			}
+		}
+	}
+	keyboard_layout = LAYOUT_QWERTY;
+	return int(keyboard_layout);
+}
+
+void HybridInputManager::set_keyboard_layout(int p_layout) {
+	keyboard_layout = KeyboardLayout(CLAMP(p_layout, int(LAYOUT_QWERTY), int(LAYOUT_QWERTZ)));
+	emit_signal(SNAME("keyboard_layout_changed"), int(keyboard_layout));
+}
+
+String HybridInputManager::get_keyboard_layout_name() const {
+	switch (keyboard_layout) {
+		case LAYOUT_AZERTY:
+			return "AZERTY";
+		case LAYOUT_QWERTZ:
+			return "QWERTZ";
+		case LAYOUT_QWERTY:
+		default:
+			return "QWERTY";
+	}
+}
+
+Dictionary HybridInputManager::setup_international_movement_actions() {
+	InputMap *im = InputMap::get_singleton();
+	Dictionary bound;
+	if (!im) {
+		return bound;
+	}
+	struct ActionBind {
+		const char *name;
+		Key phys;
+		Key alt_key;
+	};
+	// physical_keycode ensures identical hand position on AZERTY (ZQSD + &/é/"/'), QWERTY (WASD + 1..4) and QWERTZ.
+	const ActionBind specs[8] = {
+		{ "move_forward", Key::W, Key::UP },
+		{ "move_back", Key::S, Key::DOWN },
+		{ "move_left", Key::A, Key::LEFT },
+		{ "move_right", Key::D, Key::RIGHT },
+		{ "slot_1", Key::KEY_1, Key::KP_1 },
+		{ "slot_2", Key::KEY_2, Key::KP_2 },
+		{ "slot_3", Key::KEY_3, Key::KP_3 },
+		{ "slot_4", Key::KEY_4, Key::KP_4 },
+	};
+	for (int i = 0; i < 8; i++) {
+		StringName act = StringName(specs[i].name);
+		if (!im->has_action(act)) {
+			im->add_action(act);
+		}
+		Ref<InputEventKey> ev_phys;
+		ev_phys.instantiate();
+		ev_phys->set_physical_keycode(specs[i].phys);
+		if (!im->action_has_event(act, ev_phys)) {
+			im->action_add_event(act, ev_phys);
+		}
+		Ref<InputEventKey> ev_alt;
+		ev_alt.instantiate();
+		ev_alt->set_physical_keycode(specs[i].alt_key);
+		if (!im->action_has_event(act, ev_alt)) {
+			im->action_add_event(act, ev_alt);
+		}
+		bound[specs[i].name] = get_action_display_key(act);
+	}
+	return bound;
+}
+
+String HybridInputManager::get_action_display_key(const StringName &p_action) const {
+	if (active_device != DEVICE_KEYBOARD_MOUSE) {
+		return get_action_icon_name(p_action);
+	}
+	const String a = String(p_action);
+	if (keyboard_layout == LAYOUT_AZERTY) {
+		if (a == "move_forward") {
+			return "Z";
+		}
+		if (a == "move_back") {
+			return "S";
+		}
+		if (a == "move_left") {
+			return "Q";
+		}
+		if (a == "move_right") {
+			return "D";
+		}
+		if (a == "slot_1") {
+			return "& (1)";
+		}
+		if (a == "slot_2") {
+			return String::utf8("é (2)");
+		}
+		if (a == "slot_3") {
+			return "\" (3)";
+		}
+		if (a == "slot_4") {
+			return "' (4)";
+		}
+	} else {
+		if (a == "move_forward") {
+			return "W";
+		}
+		if (a == "move_back") {
+			return "S";
+		}
+		if (a == "move_left") {
+			return "A";
+		}
+		if (a == "move_right") {
+			return "D";
+		}
+		if (a == "slot_1") {
+			return "1";
+		}
+		if (a == "slot_2") {
+			return "2";
+		}
+		if (a == "slot_3") {
+			return "3";
+		}
+		if (a == "slot_4") {
+			return "4";
+		}
+	}
+	return get_action_icon_name(p_action);
+}
+
 void HybridInputManager::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_active_device", "device_type"), &HybridInputManager::set_active_device);
 	ClassDB::bind_method(D_METHOD("get_active_device"), &HybridInputManager::get_active_device);
 	ClassDB::bind_method(D_METHOD("detect_device_from_joy_name", "joy_name"), &HybridInputManager::detect_device_from_joy_name);
+	ClassDB::bind_method(D_METHOD("detect_keyboard_layout"), &HybridInputManager::detect_keyboard_layout);
+	ClassDB::bind_method(D_METHOD("set_keyboard_layout", "layout"), &HybridInputManager::set_keyboard_layout);
+	ClassDB::bind_method(D_METHOD("get_keyboard_layout"), &HybridInputManager::get_keyboard_layout);
+	ClassDB::bind_method(D_METHOD("get_keyboard_layout_name"), &HybridInputManager::get_keyboard_layout_name);
+	ClassDB::bind_method(D_METHOD("setup_international_movement_actions"), &HybridInputManager::setup_international_movement_actions);
+	ClassDB::bind_method(D_METHOD("get_action_display_key", "action"), &HybridInputManager::get_action_display_key);
 	ClassDB::bind_method(D_METHOD("get_action_icon_name", "action"), &HybridInputManager::get_action_icon_name);
 	ClassDB::bind_method(D_METHOD("remap_action_key", "action", "keycode"), &HybridInputManager::remap_action_key);
 	ClassDB::bind_method(D_METHOD("get_action_key", "action"), &HybridInputManager::get_action_key);
@@ -207,7 +356,12 @@ void HybridInputManager::_bind_methods() {
 	BIND_ENUM_CONSTANT(DEVICE_PLAYSTATION);
 	BIND_ENUM_CONSTANT(DEVICE_SWITCH);
 
+	BIND_ENUM_CONSTANT(LAYOUT_QWERTY);
+	BIND_ENUM_CONSTANT(LAYOUT_AZERTY);
+	BIND_ENUM_CONSTANT(LAYOUT_QWERTZ);
+
 	ADD_SIGNAL(MethodInfo("device_changed", PropertyInfo(Variant::INT, "device_type")));
+	ADD_SIGNAL(MethodInfo("keyboard_layout_changed", PropertyInfo(Variant::INT, "layout")));
 	ADD_SIGNAL(MethodInfo("binding_changed", PropertyInfo(Variant::STRING_NAME, "action"), PropertyInfo(Variant::INT, "keycode")));
 }
 

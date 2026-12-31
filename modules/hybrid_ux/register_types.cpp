@@ -14,6 +14,7 @@
 #include "hybrid_onboarding_tools.h"
 #include "hybrid_playtest_tools.h"
 #include "hybrid_project_tools.h"
+#include "hybrid_release_tools.h"
 #include "hybrid_stability_bench.h"
 #include "hybrid_wizard_doctor.h"
 #include "hybrid_world_tools.h"
@@ -273,6 +274,15 @@ void initialize_hybrid_ux_module(ModuleInitializationLevel p_level) {
 		GDREGISTER_CLASS(HybridGameWikiExporter);
 		GDREGISTER_CLASS(HybridUIAccessibilityAudit);
 		GDREGISTER_CLASS(HybridGuidedTour);
+		GDREGISTER_CLASS(HybridAssetCooker);
+		GDREGISTER_CLASS(HybridGamePatcher);
+		GDREGISTER_CLASS(HybridModManager);
+		GDREGISTER_CLASS(HybridAccessibility);
+		GDREGISTER_CLASS(HybridPackageIntegrity);
+		GDREGISTER_CLASS(HybridControlsScreen);
+		GDREGISTER_CLASS(HybridSmokeBot);
+		GDREGISTER_CLASS(HybridSafeBoot);
+		GDREGISTER_CLASS(HybridReleaseTools);
 #ifndef _3D_DISABLED
 		GDREGISTER_CLASS(HybridScatterTool);
 		GDREGISTER_CLASS(HybridFreeCam);
@@ -317,6 +327,7 @@ void uninitialize_hybrid_ux_module(ModuleInitializationLevel p_level) {
 		return;
 	}
 	HybridViewportSplitCompare::cleanup_shared_shader();
+	HybridAccessibility::cleanup_shared_shader();
 #ifndef _3D_DISABLED
 	HybridViewportDiagnostics::cleanup_shared_shaders();
 	HybridGreybox3D::cleanup_shared_shader();

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridAssetCooker" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Cross-platform asset cooker, module tree-shaker, shader parity auditor, Steam Deck validator, and opt-in telemetry exporter.
+	</brief_description>
+	<description>
+		Generates non-destructive Desktop/Mobile/Web texture profiles, analyzes used hybrid_* modules for tree-shaking, verifies Vulkan/D3D12 shader parity, validates Linux/Steam Deck case sensitivity, exports local opt-in beta telemetry, and checks Godot 4.8 backwards compatibility.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

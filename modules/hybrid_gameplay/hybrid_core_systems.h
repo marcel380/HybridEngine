@@ -54,9 +54,16 @@ public:
 		DEVICE_SWITCH = 3,
 	};
 
+	enum KeyboardLayout {
+		LAYOUT_QWERTY = 0,
+		LAYOUT_AZERTY = 1,
+		LAYOUT_QWERTZ = 2,
+	};
+
 private:
 	static inline HybridInputManager *singleton = nullptr;
 	InputDeviceType active_device = DEVICE_KEYBOARD_MOUSE;
+	KeyboardLayout keyboard_layout = LAYOUT_QWERTY;
 	HashMap<StringName, Dictionary> action_glyphs;
 	HashMap<StringName, int> custom_key_bindings;
 
@@ -72,6 +79,14 @@ public:
 	int get_active_device() const { return int(active_device); }
 	int detect_device_from_joy_name(const String &p_joy_name);
 
+	// P091: Native AZERTY / QWERTY / QWERTZ layout detection & physical_keycode setup.
+	int detect_keyboard_layout();
+	void set_keyboard_layout(int p_layout);
+	int get_keyboard_layout() const { return int(keyboard_layout); }
+	String get_keyboard_layout_name() const;
+	Dictionary setup_international_movement_actions();
+	String get_action_display_key(const StringName &p_action) const;
+
 	String get_action_icon_name(const StringName &p_action) const;
 	void remap_action_key(const StringName &p_action, int p_keycode);
 	int get_action_key(const StringName &p_action) const;
@@ -84,6 +99,7 @@ public:
 };
 
 VARIANT_ENUM_CAST(HybridInputManager::InputDeviceType);
+VARIANT_ENUM_CAST(HybridInputManager::KeyboardLayout);
 
 // #68: Hot-Swap Localization (es/en/fr/ja) updating texts, font hints & voice locale paths without restart.
 class HybridLocalization : public Object {

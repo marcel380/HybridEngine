@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridReleaseTools" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Release publishing helpers for portable packaging, smart loading screens, credits, public demos, store audits, and pre-export optimization.
+	</brief_description>
+	<description>
+		Consolidates player-ready publishing workflows including 1-click portable ZIP packaging, credits generation, filtered demo manifests, Steam/itch.io readiness audits, and guided pre-export optimization.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

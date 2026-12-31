@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridModManager" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Sandboxed modding API loading external .pck archives with mod.json priority ordering.
+	</brief_description>
+	<description>
+		Scans user://mods/ manifests, validates relative path sandboxing and engine compatibility, sorts mods by priority, and mounts verified .pck packs safely at runtime.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

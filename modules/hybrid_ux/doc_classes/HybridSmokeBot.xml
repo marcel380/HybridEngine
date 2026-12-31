@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridSmokeBot" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Automated playtest smoke bot detecting void falls, stuck states, and runtime errors.
+	</brief_description>
+	<description>
+		Steers a test actor across world waypoints and reports stuck incidents, out-of-bounds falls, and script errors.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

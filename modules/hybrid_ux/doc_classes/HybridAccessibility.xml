@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridAccessibility" inherits="CanvasLayer" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Engine-level accessibility layer with Daltonization colorblind shader, TTS hook, and global UI scale.
+	</brief_description>
+	<description>
+		Applies configurable Protanopia, Deuteranopia, or Tritanopia post-processing, integrates DisplayServer text-to-speech, and controls global root UI scaling.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

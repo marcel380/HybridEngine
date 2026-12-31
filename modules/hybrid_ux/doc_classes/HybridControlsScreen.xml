@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridControlsScreen" inherits="Control" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Auto-generated controls UI adapting dynamically to AZERTY, QWERTY, QWERTZ, and gamepads.
+	</brief_description>
+	<description>
+		Reads HybridInputManager to render the exact physical key labels (e.g. Z/Q/S/D and &amp;/é/"/' on AZERTY) or controller button glyphs.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

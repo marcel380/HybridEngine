@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridPackageIntegrity" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		SHA-256 integrity manifest generator and startup package verifier for .pck and executables.
+	</brief_description>
+	<description>
+		Hashes distribution files into a JSON manifest with an optional external signing hook and detects missing or tampered files at launch.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

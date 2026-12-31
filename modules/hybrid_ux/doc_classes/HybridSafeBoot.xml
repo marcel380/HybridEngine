@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridSafeBoot" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Startup crash sentinel and Safe Boot fallback profile generator.
+	</brief_description>
+	<description>
+		Detects abnormal startup crashes via a sentinel lock file and returns a conservative 720p FSR 2.2 graphics fallback profile.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>
