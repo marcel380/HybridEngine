@@ -643,6 +643,7 @@ namespace GodotTools
             Internal.EditorTranslationParserAddParser(new CsTranslationParserPlugin());
 
             EnsureBundledNuGetSource();
+            EnsureBundledExportTemplates();
             BuildManager.Initialize();
 
             GodotIdeManager = new GodotIdeManager();
@@ -726,6 +727,43 @@ namespace GodotTools
             catch (Exception e)
             {
                 GD.PushWarning($"Could not register bundled Hybrid Engine NuGet feed: {e.Message}");
+            }
+        }
+
+        private static void EnsureBundledExportTemplates()
+        {
+            // Auto-install bundled .NET export templates from <exe_dir>/export_templates/4.8.stable.mono
+            // into Godot's editor data folder on first launch so users can export Windows C# games immediately.
+            try
+            {
+                string? exeDir = Path.GetDirectoryName(Godot.OS.GetExecutablePath());
+                if (string.IsNullOrEmpty(exeDir))
+                    return;
+
+                const string templateConfig = "4.8.stable.mono";
+                string bundledDir = Path.Combine(exeDir, "export_templates", templateConfig);
+                if (!System.IO.Directory.Exists(bundledDir))
+                    return;
+
+                string targetDir = Path.Combine(
+                    EditorInterface.Singleton.GetEditorPaths().GetDataDir(),
+                    "export_templates",
+                    templateConfig);
+                System.IO.Directory.CreateDirectory(targetDir);
+
+                foreach (string srcFile in System.IO.Directory.GetFiles(bundledDir))
+                {
+                    string dstFile = Path.Combine(targetDir, Path.GetFileName(srcFile));
+                    var srcInfo = new FileInfo(srcFile);
+                    if (!File.Exists(dstFile) || new FileInfo(dstFile).Length != srcInfo.Length)
+                    {
+                        System.IO.File.Copy(srcFile, dstFile, overwrite: true);
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                GD.PushWarning($"Could not install bundled Hybrid Engine export templates: {e.Message}");
             }
         }
 
