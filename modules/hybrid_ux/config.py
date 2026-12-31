@@ -46,6 +46,10 @@ def get_doc_classes():
         "HybridPackageIO",
         "HybridTranslationSync",
         "HybridPromoCapture",
+        "HybridSampleLauncher",
+        "HybridCookbookRecipes",
+        "HybridGPUBudgetGuide",
+        "HybridShaderCookbook",
     ]
 
 

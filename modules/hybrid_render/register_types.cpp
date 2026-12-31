@@ -16,6 +16,7 @@
 
 #ifndef _3D_DISABLED
 #include "hybrid_decal_pool_3d.h"
+#include "hybrid_gi_reflections.h"
 #include "hybrid_gpu_culler.h"
 #include "hybrid_light_lod_manager.h"
 #include "hybrid_material_library.h"
@@ -67,6 +68,9 @@ void initialize_hybrid_render_module(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(HybridMeshletBuilder);
 	GDREGISTER_CLASS(HybridMeshletInstance3D);
 	GDREGISTER_CLASS(HybridCrowdSkinning);
+	GDREGISTER_CLASS(HybridSoftwareDDGI);
+	GDREGISTER_CLASS(HybridReflectionBlender);
+	GDREGISTER_CLASS(HybridFroxelFogController);
 #endif // _3D_DISABLED
 
 	hybrid_memory_budget_singleton = memnew(HybridMemoryBudget);

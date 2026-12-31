@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridCookbookRecipes" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Practical step-by-step Hybrid Engine 4.0 workflows built directly into F1 Help.
+	</brief_description>
+	<description>
+		[HybridCookbookRecipes] provides practical, battle-tested recipes directly inside the Godot F1 documentation browser and GDScript API:
+
+		[b]1. Navigable River ([code]navigable_river[/code])[/b]
+		- Carve the riverbed using [HybridSplineRiver3D] or [HybridWorldStudio].
+		- Keep [HybridWater3D] in [constant HybridWater3D.WATER_MODE_CALM_LAKE_RIVER] so collisions remain 100% free of artificial white foam.
+		- Set [member HybridWater3D.flow_velocity] (or paint a [member HybridWater3D.flow_map]) and attach [HybridBuoyancyBody3D] to boats.
+
+		[b]2. Multi-Phase Boss ([code]multi_phase_boss[/code])[/b]
+		- Surround the arena with a [HybridFlowTrigger3D] to trigger combat entry.
+		- Configure [HybridCombatKit] posture/stagger and phase thresholds, linking signals to [HybridMusicDirector] layers.
+		- Iterate rapidly with [HybridDebugConsole] instant zone reset.
+
+		[b]3. Weather Cycle with Roof Occlusion ([code]weather_with_roofs[/code])[/b]
+		- Add [HybridSkyWeather3D] with [member HybridSkyWeather3D.hillaire_atmosphere_enabled] and volumetric clouds enabled.
+		- Add [HybridWeatherOcclusion] centered on the player/camera so roofs, bridges, and caves block 100% of rain and snow.
+		- Pair [HybridSurfaceWeatherFX] (for snow footprints and raindrop ripples) and [HybridSoftwareDDGI] for reactive sky bounce lighting without HW-RT.
+
+		[b]4. FFT Ocean with Boat &amp; Shore SDF ([code]fft_ocean_with_boat[/code])[/b]
+		- Switch [HybridWater3D] to [constant HybridWater3D.WATER_MODE_OCEAN_FFT], configure [member HybridWater3D.ocean_fetch_km] and [member HybridWater3D.wave_height].
+		- Bake a [HybridShoreSDF] from your terrain and assign it to [member HybridWater3D.shore_sdf] for automatic beach wave attenuation and soft coastal breakers.
+		- Drop a [HybridBuoyancyBody3D] boat; [method HybridWater3D.get_water_height_at] matches live FFT ocean swells automatically.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="get_recipe" qualifiers="static">
+			<return type="Dictionary" />
+			<param index="0" name="recipe_name" type="String" />
+			<description>
+				Returns a dictionary containing [code]title[/code], [code]nodes[/code], and step-by-step [code]steps[/code] for [param recipe_name].
+			</description>
+		</method>
+		<method name="get_recipe_names" qualifiers="static">
+			<return type="PackedStringArray" />
+			<description>
+				Returns all available practical recipe identifiers.
+			</description>
+		</method>
+	</methods>
+</class>

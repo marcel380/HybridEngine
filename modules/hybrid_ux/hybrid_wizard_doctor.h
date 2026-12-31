@@ -81,6 +81,8 @@ public:
 	static Dictionary optimize_texture_import(const String &p_texture_path, const String &p_action);
 	// P065: Automated Pre-Release Checklist (icon, resolution, debug flags, broken links).
 	static Dictionary audit_pre_release(const String &p_project_dir);
+	// P084: Recommended GPU target budgets (RX 580 8GB, Steam Deck 800p, RTX 3060+).
+	static Dictionary get_gpu_budget_guide(const String &p_profile_name = String());
 
 	HybridDoctor() = default;
 };

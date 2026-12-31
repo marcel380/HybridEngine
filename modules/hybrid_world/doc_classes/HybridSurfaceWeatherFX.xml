@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridSurfaceWeatherFX" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Sliding player-centered render target for persistent snow/mud tracks and concentric raindrop puddle ripples.
+	</brief_description>
+	<description>
+		[HybridSurfaceWeatherFX] maintains a world-aligned RGBA8 texture sliding smoothly around the player or camera. The red channel stores persistent snow or mud depressions stamped by footprints and vehicles, the green channel stores concentric raindrop ripples in puddles, and the blue channel tracks puddle wetness respecting [HybridWeatherOcclusion].
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="apply_to_material" qualifiers="const">
+			<return type="void" />
+			<param index="0" name="material" type="ShaderMaterial" />
+			<description>
+				Binds [code]u_surface_weather_fx_tex[/code] and [code]u_surface_weather_fx_center_size[/code] uniforms onto [param material].
+			</description>
+		</method>
+		<method name="clear_surface_fx">
+			<return type="void" />
+			<description>
+				Clears all snow ruts, puddle wetness, and active ripples.
+			</description>
+		</method>
+		<method name="get_stats" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				Returns active ripple count, texture resolution, and last update duration.
+			</description>
+		</method>
+		<method name="get_surface_fx_texture" qualifiers="const">
+			<return type="ImageTexture" />
+			<description>
+				Returns the live RGBA8 surface weather FX texture.
+			</description>
+		</method>
+		<method name="recenter">
+			<return type="void" />
+			<param index="0" name="world_pos" type="Vector3" />
+			<description>
+				Shifts the sliding surface FX buffer to stay centered on [param world_pos] while preserving existing overlapping trails.
+			</description>
+		</method>
+		<method name="sample_surface_fx_at" qualifiers="const">
+			<return type="Dictionary" />
+			<param index="0" name="world_pos" type="Vector3" />
+			<description>
+				Samples [code]snow_depth[/code], [code]ripple[/code], [code]puddle_wetness[/code], and [code]inside_area[/code] at [param world_pos].
+			</description>
+		</method>
+		<method name="spawn_puddle_ripple">
+			<return type="void" />
+			<param index="0" name="world_pos" type="Vector3" />
+			<param index="1" name="strength" type="float" default="1.0" />
+			<param index="2" name="max_radius" type="float" default="1.35" />
+			<description>
+				Spawns an expanding concentric raindrop ripple in the puddle buffer.
+			</description>
+		</method>
+		<method name="stamp_footprint">
+			<return type="void" />
+			<param index="0" name="world_pos" type="Vector3" />
+			<param index="1" name="radius" type="float" default="0.38" />
+			<param index="2" name="depth" type="float" default="0.9" />
+			<description>
+				Stamps a persistent circular depression into the deformable snow/mud layer.
+			</description>
+		</method>
+		<method name="stamp_trail_segment">
+			<return type="void" />
+			<param index="0" name="from" type="Vector3" />
+			<param index="1" name="to" type="Vector3" />
+			<param index="2" name="radius" type="float" default="0.38" />
+			<param index="3" name="depth" type="float" default="0.9" />
+			<description>
+				Stamps a continuous wheel rut or sliding trail between [param from] and [param to].
+			</description>
+		</method>
+		<method name="step_fx">
+			<return type="void" />
+			<param index="0" name="delta" type="float" />
+			<param index="1" name="rain_intensity" type="float" default="0.0" />
+			<param index="2" name="snow_intensity" type="float" default="0.0" />
+			<param index="3" name="weather_occlusion" type="Node" default="null" />
+			<description>
+				Advances active puddle ripples, updates wetness/snow refill, and spawns unsheltered raindrop impacts.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="area_size" type="float" setter="set_area_size" getter="get_area_size" default="32.0">
+			World-space coverage diameter around the player in meters.
+		</member>
+		<member name="auto_follow_camera" type="bool" setter="set_auto_follow_camera" getter="is_auto_following_camera" default="true">
+			Automatically recenters the sliding buffer around the active [Camera3D].
+		</member>
+		<member name="enabled" type="bool" setter="set_enabled" getter="is_enabled" default="true">
+			Enables or disables surface weather FX updates.
+		</member>
+		<member name="puddle_dry_rate" type="float" setter="set_puddle_dry_rate" getter="get_puddle_dry_rate" default="0.02">
+			Speed at which puddles dry once rain stops.
+		</member>
+		<member name="resolution" type="int" setter="set_resolution" getter="get_resolution" default="128">
+			Square texture resolution of the sliding surface FX buffer.
+		</member>
+		<member name="snow_refill_rate" type="float" setter="set_snow_refill_rate" getter="get_snow_refill_rate" default="0.03">
+			Speed at which snow depressions gradually refill during active snowfall.
+		</member>
+	</members>
+</class>

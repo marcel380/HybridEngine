@@ -14,6 +14,9 @@
 #include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
 #include "core/object/object.h"
+#include "core/os/time.h"
+#include <complex>
+#include <vector>
 #include "scene/3d/camera_3d.h"
 #include "scene/3d/mesh_instance_3d.h"
 #include "scene/3d/physics/area_3d.h"
@@ -77,12 +80,27 @@ uniform sampler2D u_flow_map : filter_linear, repeat_enable;
 uniform bool u_has_flow_map = false;
 uniform vec2 u_water_size = vec2(64.0, 64.0);
 
+// HybridWater3D v3: Ocean FFT/JONSWAP displacement + Shore SDF (ONLY active when u_ocean_mode > 0.5!)
+uniform float u_ocean_mode = 0.0;
+uniform float u_ocean_patch_size = 96.0;
+uniform float u_ocean_foam_threshold = 0.38;
+uniform float u_ocean_foam_strength = 0.85;
+uniform sampler2D u_ocean_disp_map : filter_linear, repeat_enable;
+
+uniform bool u_has_shore_sdf = false;
+uniform sampler2D u_shore_sdf_tex : filter_linear, repeat_disable;
+uniform vec4 u_shore_sdf_bounds = vec4(-128.0, -128.0, 256.0, 256.0);
+uniform float u_shore_damping_dist = 18.0;
+uniform float u_shore_breaker_strength = 0.55;
+
 uniform vec4 u_ripple_pos_time[32];
 uniform vec4 u_ripple_params[32];
 
 varying vec3 v_world_pos;
 varying vec2 v_base_xz;
 varying float v_wave_crest;
+varying float v_ocean_jacobian;
+varying float v_shore_sd;
 
 vec2 rot2(vec2 v, float a) {
 	float c = cos(a);
@@ -239,6 +257,28 @@ void vertex() {
 	// Smooth C-infinity soft-clamp on vertex ripple height prevents triangular polygon spikes on heavy collisions!
 	float soft_rip_y = rip_y / (1.0 + abs(rip_y) * 4.5);
 	disp.y += soft_rip_y;
+
+	// T025 + T026: Shore SDF wave attenuation & optional Ocean FFT JONSWAP displacement.
+	float shore_sd = -64.0;
+	float shore_atten = 1.0;
+	if (u_has_shore_sdf) {
+		vec2 sdf_uv = clamp((world_base.xz - u_shore_sdf_bounds.xy) / max(u_shore_sdf_bounds.zw, vec2(1.0)), vec2(0.0), vec2(1.0));
+		shore_sd = texture(u_shore_sdf_tex, sdf_uv).r;
+		shore_atten = smoothstep(0.0, max(u_shore_damping_dist, 1.0), max(-shore_sd, 0.0));
+	}
+	v_shore_sd = shore_sd;
+	v_ocean_jacobian = 0.0;
+
+	if (u_ocean_mode > 0.5) {
+		vec2 fft_uv = world_base.xz / max(u_ocean_patch_size, 8.0);
+		vec4 fft_d = texture(u_ocean_disp_map, fft_uv);
+		disp = (disp * 0.25 + fft_d.xyz * u_wave_height) * shore_atten;
+		disp.y += soft_rip_y;
+		v_ocean_jacobian = fft_d.a * shore_atten;
+	} else {
+		disp *= shore_atten;
+	}
+
 	VERTEX += (inverse(MODEL_MATRIX) * vec4(disp, 0.0)).xyz;
 	// Keep base plane up-normal for clean tangent basis; exact C-infinity surface normal is computed per pixel in fragment()!
 	NORMAL = vec3(0.0, 1.0, 0.0);
@@ -263,6 +303,18 @@ void fragment() {
 	}
 	vec2 advected_xz = v_world_pos.xz - flow_vec * u_time * 0.45;
 	vec2 total_grad = eval_liquid_gradient(advected_xz, wdir, u_time, wind_factor, base_amp, dist_aa);
+	if (u_ocean_mode > 0.5) {
+		float inv_patch = 1.0 / max(u_ocean_patch_size, 8.0);
+		float eps = 1.0 / 64.0;
+		vec2 fuv = v_world_pos.xz * inv_patch;
+		float h_px = texture(u_ocean_disp_map, fuv + vec2(eps, 0.0)).y;
+		float h_nx = texture(u_ocean_disp_map, fuv - vec2(eps, 0.0)).y;
+		float h_pz = texture(u_ocean_disp_map, fuv + vec2(0.0, eps)).y;
+		float h_nz = texture(u_ocean_disp_map, fuv - vec2(0.0, eps)).y;
+		float world_step = max(u_ocean_patch_size * eps * 2.0, 0.25);
+		vec2 fft_grad = vec2(h_px - h_nx, h_pz - h_nz) * (u_wave_height / world_step);
+		total_grad = total_grad * 0.55 + fft_grad * 0.85;
+	}
 	total_grad += eval_ripples_gradient(v_world_pos.xz, u_time);
 
 	vec3 world_n = normalize(vec3(-total_grad.x, 1.0, -total_grad.y));
@@ -313,9 +365,19 @@ void fragment() {
 	float fresnel = clamp(0.02 + 0.98 * pow(1.0 - ndv, u_fresnel_power), 0.0, 1.0);
 	vec3 sss_glow = u_shallow_color * (0.75 * u_sss_strength * clamp(v_wave_crest, 0.0, 1.0) * (1.0 - ndv * 0.45));
 
-	// Optional foam ONLY if user explicitly raises u_foam_intensity > 0 in Inspector (0.0 by default = ZERO white!)
+	// Optional foam ONLY if user explicitly raises u_foam_intensity > 0 OR explicitly enables Ocean FFT mode!
+	// In default Calm Lake / River mode (u_ocean_mode == 0, u_foam_intensity == 0): 0% artificial white on collisions!
 	float total_foam = 0.0;
-	if (FRONT_FACING && u_foam_intensity > 0.001) {
+	if (FRONT_FACING && u_ocean_mode > 0.5) {
+		float jac_foam = smoothstep(u_ocean_foam_threshold, u_ocean_foam_threshold + 0.35, v_ocean_jacobian) * u_ocean_foam_strength;
+		float surf_breaker = 0.0;
+		if (u_has_shore_sdf && v_shore_sd < 0.2 && v_shore_sd > -6.5) {
+			float band = 1.0 - smoothstep(0.0, 6.0, max(-v_shore_sd, 0.0));
+			float wave_roll = 0.5 + 0.5 * sin(v_shore_sd * 2.2 - u_time * 2.8);
+			surf_breaker = band * pow(wave_roll, 2.0) * u_shore_breaker_strength * 0.65;
+		}
+		total_foam = clamp(jac_foam * 0.55 + surf_breaker, 0.0, 0.62);
+	} else if (FRONT_FACING && u_foam_intensity > 0.001) {
 		float shore_band = (u_shore_foam_depth > 0.01) ? (1.0 - smoothstep(0.0, u_shore_foam_depth, depth_diff)) : 0.0;
 		float crest_f = smoothstep(u_crest_foam_threshold, u_crest_foam_threshold + 0.25, v_wave_crest) * clamp((u_wind_speed - 10.0) * 0.06, 0.0, 0.6);
 		total_foam = clamp((shore_band * 0.35 + crest_f) * u_foam_intensity, 0.0, 0.45);
@@ -347,8 +409,8 @@ void fragment() {
 }
 )GLSL";
 
-// Built-in full-screen volumetric underwater immersion shader (activates automatically
-// whenever the active Camera3D goes below the live wave surface inside water bounds).
+// Built-in full-screen volumetric underwater immersion shader with T027 projected caustics + crepuscular god rays
+// (activates automatically whenever the active Camera3D goes below the live wave surface inside water bounds).
 static const char *HYBRID_UNDERWATER_SHADER_CODE = R"GLSL(
 shader_type canvas_item;
 
@@ -357,6 +419,9 @@ uniform float u_time = 0.0;
 uniform float u_submersion = 0.5;
 uniform float u_fog_density = 0.11;
 uniform vec3 u_tint : source_color = vec3(0.03, 0.24, 0.30);
+uniform float u_caustics_strength = 0.55;
+uniform float u_god_rays_strength = 0.48;
+uniform vec2 u_sun_screen_pos = vec2(0.5, 0.14);
 
 float hash21(vec2 p) {
 	p = fract(p * vec2(127.1, 311.7));
@@ -372,6 +437,15 @@ float vnoise(vec2 p) {
 	           mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x), u.y);
 }
 
+float uw_caustics(vec2 p, float t) {
+	float a = sin(p.x * 2.1 + p.y * 1.4 + t * 1.6);
+	float b = sin(p.x * -1.5 + p.y * 2.3 - t * 1.3);
+	float c = sin(p.x * 0.9 - p.y * 1.8 + t * 1.1);
+	float d = sin(p.x * 2.7 + p.y * 2.1 - t * 1.9);
+	float v = abs(a + b) * 0.5 + abs(c + d) * 0.5;
+	return pow(clamp(1.0 - v * 0.56, 0.0, 1.0), 3.0);
+}
+
 void fragment() {
 	// Gentle underwater refractive wobble
 	vec2 wave_uv = SCREEN_UV;
@@ -384,16 +458,30 @@ void fragment() {
 	float fog_amt = clamp(0.28 + u_submersion * u_fog_density * 1.15, 0.26, 0.72);
 	vec3 absorbed = scene_col * vec3(0.58, 0.90, 0.96) * depth_dark;
 
-	// Subtle sunlit volumetric shafts near the top of the screen
-	float shaft = vnoise(vec2(SCREEN_UV.x * 7.5 + sin(u_time * 0.35) * 0.6, SCREEN_UV.y * 1.2 - u_time * 0.15));
-	float ray_mask = (1.0 - smoothstep(0.0, 0.78, SCREEN_UV.y)) * pow(shaft, 3.0) * 0.22 * depth_dark;
+	// T027: Projected animated underwater seabed caustics (stronger on lower half / seabed).
+	float bed_mask = smoothstep(0.25, 0.92, SCREEN_UV.y);
+	vec2 proj_p = vec2((SCREEN_UV.x - 0.5) / max(0.22, SCREEN_UV.y), 1.6 / max(0.22, SCREEN_UV.y));
+	float c1 = uw_caustics(proj_p * 1.8, u_time);
+	float c2 = uw_caustics(proj_p * 2.9 + vec2(3.1, -1.7), u_time * 1.25);
+	float caust_pat = (c1 * 0.6 + c2 * 0.4) * bed_mask * u_caustics_strength * depth_dark;
+	absorbed += vec3(0.22, 0.66, 0.76) * caust_pat * (0.35 + dot(scene_col, vec3(0.333)));
+
+	// T027: Crepuscular volumetric God Rays radiating from refracted sun above surface.
+	vec2 to_sun = SCREEN_UV - u_sun_screen_pos;
+	float angle = atan(to_sun.y, to_sun.x);
+	float radial_dist = length(to_sun);
+	float ray_n1 = vnoise(vec2(angle * 9.0 + u_time * 0.12, radial_dist * 1.8 - u_time * 0.22));
+	float ray_n2 = vnoise(vec2(angle * 17.0 - u_time * 0.08, radial_dist * 2.6 - u_time * 0.16));
+	float shafts = pow(clamp(ray_n1 * 0.62 + ray_n2 * 0.38, 0.0, 1.0), 2.4);
+	float ray_falloff = (1.0 - smoothstep(0.0, 0.92, SCREEN_UV.y)) * exp(-radial_dist * 1.15);
+	float ray_mask = shafts * ray_falloff * u_god_rays_strength * 0.58 * depth_dark;
 
 	// Soft aquatic vignette for authentic underwater depth feel
 	float vig = length((SCREEN_UV - vec2(0.5)) * vec2(1.2, 1.0));
 	float vig_dark = 1.0 - smoothstep(0.35, 0.95, vig) * 0.32;
 
 	vec3 water_fog = u_tint * depth_dark;
-	vec3 out_col = mix(absorbed, water_fog, fog_amt) * vig_dark + vec3(0.24, 0.62, 0.72) * ray_mask;
+	vec3 out_col = mix(absorbed, water_fog, fog_amt) * vig_dark + vec3(0.30, 0.74, 0.84) * ray_mask;
 	COLOR = vec4(out_col, 1.0);
 }
 )GLSL";
@@ -528,9 +616,30 @@ void HybridWater3D::_sync_shader_parameters() {
 	}
 	water_material->set_shader_parameter(SNAME("u_water_size"), water_size);
 
+	// HybridWater3D v3: Ocean FFT & Shore SDF uniforms.
+	water_material->set_shader_parameter(SNAME("u_ocean_mode"), (water_mode == WATER_MODE_OCEAN_FFT) ? 1.0f : 0.0f);
+	water_material->set_shader_parameter(SNAME("u_ocean_patch_size"), ocean_patch_size);
+	water_material->set_shader_parameter(SNAME("u_ocean_foam_threshold"), ocean_foam_jacobian_threshold);
+	water_material->set_shader_parameter(SNAME("u_ocean_foam_strength"), ocean_foam_strength);
+	if (ocean_disp_texture.is_valid()) {
+		water_material->set_shader_parameter(SNAME("u_ocean_disp_map"), ocean_disp_texture);
+	}
+	bool has_sdf = shore_sdf.is_valid() && shore_sdf->is_baked() && shore_sdf->get_sdf_texture().is_valid();
+	water_material->set_shader_parameter(SNAME("u_has_shore_sdf"), has_sdf);
+	water_material->set_shader_parameter(SNAME("u_shore_damping_dist"), shore_wave_damping_distance);
+	water_material->set_shader_parameter(SNAME("u_shore_breaker_strength"), shore_breaker_strength);
+	if (has_sdf) {
+		Vector2 orig = shore_sdf->get_world_origin();
+		Vector2 sz = shore_sdf->get_world_size();
+		water_material->set_shader_parameter(SNAME("u_shore_sdf_tex"), shore_sdf->get_sdf_texture());
+		water_material->set_shader_parameter(SNAME("u_shore_sdf_bounds"), Vector4(orig.x, orig.y, sz.x, sz.y));
+	}
+
 	if (underwater_material.is_valid()) {
 		underwater_material->set_shader_parameter(SNAME("u_fog_density"), underwater_fog_density);
 		underwater_material->set_shader_parameter(SNAME("u_tint"), underwater_tint);
+		underwater_material->set_shader_parameter(SNAME("u_caustics_strength"), underwater_caustics_strength);
+		underwater_material->set_shader_parameter(SNAME("u_god_rays_strength"), underwater_god_rays_strength);
 	}
 }
 
@@ -562,6 +671,9 @@ void HybridWater3D::_notification(int p_what) {
 		case NOTIFICATION_PROCESS: {
 			const double dt = get_process_delta_time();
 			water_time += dt * double(time_scale);
+			if (water_mode == WATER_MODE_OCEAN_FFT) {
+				_step_ocean_fft(water_time);
+			}
 			if (water_material.is_valid()) {
 				water_material->set_shader_parameter(SNAME("u_time"), float(water_time));
 				if (ripples_dirty) {
@@ -615,7 +727,275 @@ void HybridWater3D::_update_underwater_overlay() {
 		underwater_material->set_shader_parameter(SNAME("u_submersion"), submersion);
 		underwater_material->set_shader_parameter(SNAME("u_fog_density"), underwater_fog_density);
 		underwater_material->set_shader_parameter(SNAME("u_tint"), underwater_tint);
+		underwater_material->set_shader_parameter(SNAME("u_caustics_strength"), underwater_caustics_strength);
+		underwater_material->set_shader_parameter(SNAME("u_god_rays_strength"), underwater_god_rays_strength);
+		Vector3 sun_pt = cam_pos + sun_direction.normalized() * 50.0f;
+		Vector2 sun_uv = Vector2(0.5f, 0.14f);
+		if (!cam->is_position_behind(sun_pt) && vp) {
+			Size2 vsz = vp->get_visible_rect().size;
+			if (vsz.x > 1.0f && vsz.y > 1.0f) {
+				Vector2 sp = cam->unproject_position(sun_pt);
+				sun_uv = Vector2(CLAMP(sp.x / vsz.x, 0.05f, 0.95f), CLAMP(sp.y / vsz.y, 0.02f, 0.55f));
+			}
+		}
+		underwater_material->set_shader_parameter(SNAME("u_sun_screen_pos"), sun_uv);
 	}
+}
+
+namespace {
+
+static void _fft_1d_inplace(std::vector<std::complex<float>> &p_data, bool p_inverse) {
+	const int n = int(p_data.size());
+	for (int i = 1, j = 0; i < n; i++) {
+		int bit = n >> 1;
+		for (; j & bit; bit >>= 1) {
+			j ^= bit;
+		}
+		j ^= bit;
+		if (i < j) {
+			std::swap(p_data[size_t(i)], p_data[size_t(j)]);
+		}
+	}
+	for (int len = 2; len <= n; len <<= 1) {
+		float ang = 2.0f * float(Math::PI) / float(len) * (p_inverse ? 1.0f : -1.0f);
+		std::complex<float> wlen(Math::cos(ang), Math::sin(ang));
+		for (int i = 0; i < n; i += len) {
+			std::complex<float> w(1.0f, 0.0f);
+			for (int j = 0; j < len / 2; j++) {
+				std::complex<float> u = p_data[size_t(i + j)];
+				std::complex<float> v = p_data[size_t(i + j + len / 2)] * w;
+				p_data[size_t(i + j)] = u + v;
+				p_data[size_t(i + j + len / 2)] = u - v;
+				w *= wlen;
+			}
+		}
+	}
+	if (p_inverse) {
+		const float inv_n = 1.0f / float(n);
+		for (int i = 0; i < n; i++) {
+			p_data[size_t(i)] *= inv_n;
+		}
+	}
+}
+
+static void _ifft_2d(std::vector<std::complex<float>> &p_grid, int p_n) {
+	std::vector<std::complex<float>> line;
+	line.resize(size_t(p_n));
+	for (int y = 0; y < p_n; y++) {
+		const int row = y * p_n;
+		for (int x = 0; x < p_n; x++) {
+			line[size_t(x)] = p_grid[size_t(row + x)];
+		}
+		_fft_1d_inplace(line, true);
+		for (int x = 0; x < p_n; x++) {
+			p_grid[size_t(row + x)] = line[size_t(x)];
+		}
+	}
+	for (int x = 0; x < p_n; x++) {
+		for (int y = 0; y < p_n; y++) {
+			line[size_t(y)] = p_grid[size_t(y * p_n + x)];
+		}
+		_fft_1d_inplace(line, true);
+		for (int y = 0; y < p_n; y++) {
+			p_grid[size_t(y * p_n + x)] = line[size_t(y)];
+		}
+	}
+}
+
+} // namespace
+
+void HybridWater3D::_build_jonswap_spectrum() {
+	constexpr int N = FFT_N;
+	const int total = N * N;
+	fft_h0.resize(total);
+	fft_omega.resize(total);
+	ocean_disp_cpu.resize(total);
+
+	const float g = 9.81f;
+	const float U10 = MAX(2.5f, wind_speed);
+	const float F = MAX(1000.0f, ocean_fetch_km * 1000.0f);
+	const float alpha = 0.076f * Math::pow(U10 * U10 / (F * g), 0.22f);
+	const float omega_p = 22.0f * Math::pow(g * g / (U10 * F), 1.0f / 3.0f);
+	const float gamma = CLAMP(ocean_peak_enhancement, 1.0f, 7.0f);
+	const Vector2 wdir = wind_direction.length_squared() > 0.0001f ? wind_direction.normalized() : Vector2(1.0f, 0.0f);
+	const float dk = float(Math::TAU) / MAX(8.0f, ocean_patch_size);
+
+	uint32_t seed = 0x9E3779B9u;
+	auto next_gauss = [&]() -> Vector2 {
+		auto next_u = [&]() -> float {
+			seed = seed * 1664525u + 1013904223u;
+			return MAX(1e-6f, float((seed >> 8) & 0x00FFFFFFu) / 16777216.0f);
+		};
+		float u1 = next_u();
+		float u2 = next_u();
+		float r = Math::sqrt(-2.0f * Math::log(u1));
+		float th = float(Math::TAU) * u2;
+		return Vector2(r * Math::cos(th), r * Math::sin(th));
+	};
+
+	for (int ky_i = 0; ky_i < N; ky_i++) {
+		int ny = (ky_i < N / 2) ? ky_i : (ky_i - N);
+		float kz = float(ny) * dk;
+		for (int kx_i = 0; kx_i < N; kx_i++) {
+			int nx = (kx_i < N / 2) ? kx_i : (kx_i - N);
+			float kx = float(nx) * dk;
+			int idx = ky_i * N + kx_i;
+			float k_len = Math::sqrt(kx * kx + kz * kz);
+			if (k_len < 1e-4f) {
+				fft_h0.write[idx] = Vector2(0.0f, 0.0f);
+				fft_omega.write[idx] = 0.0f;
+				continue;
+			}
+			float omega = Math::sqrt(g * k_len);
+			fft_omega.write[idx] = omega;
+
+			float sigma = (omega <= omega_p) ? 0.07f : 0.09f;
+			float r_exp = Math::exp(-Math::pow((omega - omega_p) / MAX(1e-4f, sigma * omega_p), 2.0f) * 0.5f);
+			float pm = (alpha * g * g / Math::pow(omega, 5.0f)) * Math::exp(-1.25f * Math::pow(omega_p / omega, 4.0f));
+			float jonswap = pm * Math::pow(gamma, r_exp);
+
+			// Directional spreading aligned to wind direction.
+			Vector2 k_dir(kx / k_len, kz / k_len);
+			float align = MAX(0.08f, float(k_dir.dot(wdir)));
+			float spread = align * align;
+
+			// Convert frequency spectrum S(omega) to 2D wave-number amplitude.
+			float s_k = jonswap * (g / (2.0f * omega * k_len * k_len + 1e-4f)) * spread * dk * dk;
+			float amp = CLAMP(Math::sqrt(MAX(0.0f, s_k) * 0.5f) * 18.0f, 0.0f, 3.5f);
+			Vector2 g_rnd = next_gauss();
+			fft_h0.write[idx] = g_rnd * amp;
+		}
+	}
+	ocean_spectrum_dirty = false;
+}
+
+void HybridWater3D::_step_ocean_fft(double p_time) {
+	const uint64_t t0 = Time::get_singleton() ? Time::get_singleton()->get_ticks_usec() : 0;
+	if (ocean_spectrum_dirty || fft_h0.is_empty()) {
+		_build_jonswap_spectrum();
+	}
+	constexpr int N = FFT_N;
+	const int total = N * N;
+	const float dk = float(Math::TAU) / MAX(8.0f, ocean_patch_size);
+
+	std::vector<std::complex<float>> h_k;
+	std::vector<std::complex<float>> dx_k;
+	std::vector<std::complex<float>> dz_k;
+	h_k.resize(size_t(total));
+	dx_k.resize(size_t(total));
+	dz_k.resize(size_t(total));
+
+	for (int ky_i = 0; ky_i < N; ky_i++) {
+		int ny = (ky_i < N / 2) ? ky_i : (ky_i - N);
+		float kz = float(ny) * dk;
+		int conj_y = (N - ky_i) % N;
+		for (int kx_i = 0; kx_i < N; kx_i++) {
+			int nx = (kx_i < N / 2) ? kx_i : (kx_i - N);
+			float kx = float(nx) * dk;
+			int conj_x = (N - kx_i) % N;
+			int idx = ky_i * N + kx_i;
+			int cidx = conj_y * N + conj_x;
+
+			float phase = fft_omega[idx] * float(p_time);
+			float cp = Math::cos(phase);
+			float sp = Math::sin(phase);
+			std::complex<float> e_pos(cp, sp);
+			std::complex<float> e_neg(cp, -sp);
+
+			Vector2 h0p = fft_h0[idx];
+			Vector2 h0n = fft_h0[cidx];
+			std::complex<float> c_h0(h0p.x, h0p.y);
+			std::complex<float> c_h0_conj(h0n.x, -h0n.y);
+			std::complex<float> h = c_h0 * e_pos + c_h0_conj * e_neg;
+			h_k[size_t(idx)] = h;
+
+			float k_len = Math::sqrt(kx * kx + kz * kz);
+			if (k_len > 1e-4f) {
+				std::complex<float> neg_i(0.0f, -1.0f);
+				dx_k[size_t(idx)] = neg_i * (kx / k_len) * h;
+				dz_k[size_t(idx)] = neg_i * (kz / k_len) * h;
+			}
+		}
+	}
+
+	_ifft_2d(h_k, N);
+	_ifft_2d(dx_k, N);
+	_ifft_2d(dz_k, N);
+
+	if (ocean_disp_image.is_null()) {
+		ocean_disp_image = Image::create_empty(N, N, false, Image::FORMAT_RGBAF);
+	}
+
+	const float chop = CLAMP(wave_choppiness, 0.0f, 1.2f) * 1.15f;
+	const float cell_m = ocean_patch_size / float(N);
+	const float inv_2cell = 1.0f / MAX(0.1f, 2.0f * cell_m);
+
+	// First pass: store displacements.
+	for (int i = 0; i < total; i++) {
+		float dy = CLAMP(h_k[size_t(i)].real() * float(N) * 0.45f, -3.5f, 3.5f);
+		float dx = CLAMP(dx_k[size_t(i)].real() * float(N) * 0.35f * chop, -3.0f, 3.0f);
+		float dz = CLAMP(dz_k[size_t(i)].real() * float(N) * 0.35f * chop, -3.0f, 3.0f);
+		ocean_disp_cpu.write[i] = Vector4(dx, dy, dz, 0.0f);
+	}
+
+	// Second pass: Jacobian determinant J = (1 + dDx/dx)*(1 + dDz/dz) - (dDx/dz)*(dDz/dx) for physical crest folding foam!
+	for (int y = 0; y < N; y++) {
+		int yp = (y + 1) % N;
+		int ym = (y + N - 1) % N;
+		for (int x = 0; x < N; x++) {
+			int xp = (x + 1) % N;
+			int xm = (x + N - 1) % N;
+			const Vector4 &d_xp = ocean_disp_cpu[y * N + xp];
+			const Vector4 &d_xm = ocean_disp_cpu[y * N + xm];
+			const Vector4 &d_yp = ocean_disp_cpu[yp * N + x];
+			const Vector4 &d_ym = ocean_disp_cpu[ym * N + x];
+
+			float dxx = 1.0f + (d_xp.x - d_xm.x) * inv_2cell;
+			float dzz = 1.0f + (d_yp.z - d_ym.z) * inv_2cell;
+			float dxz = (d_yp.x - d_ym.x) * inv_2cell;
+			float dzx = (d_xp.z - d_xm.z) * inv_2cell;
+			float jac = dxx * dzz - dxz * dzx;
+			float crest_fold = CLAMP(1.0f - jac, 0.0f, 1.5f);
+
+			Vector4 &cur = ocean_disp_cpu.write[y * N + x];
+			cur.w = crest_fold;
+			ocean_disp_image->set_pixel(x, y, Color(cur.x, cur.y, cur.z, cur.w));
+		}
+	}
+
+	if (ocean_disp_texture.is_null()) {
+		ocean_disp_texture = ImageTexture::create_from_image(ocean_disp_image);
+		if (water_material.is_valid()) {
+			water_material->set_shader_parameter(SNAME("u_ocean_disp_map"), ocean_disp_texture);
+		}
+	} else {
+		ocean_disp_texture->update(ocean_disp_image);
+	}
+
+	if (Time::get_singleton()) {
+		last_fft_step_ms = double(Time::get_singleton()->get_ticks_usec() - t0) / 1000.0;
+	}
+}
+
+Vector4 HybridWater3D::_sample_ocean_disp_cpu(const Vector2 &p_world_xz) const {
+	if (ocean_disp_cpu.size() != FFT_N * FFT_N) {
+		return Vector4();
+	}
+	float u = Math::fposmod(p_world_xz.x / MAX(8.0f, ocean_patch_size), 1.0f) * float(FFT_N);
+	float v = Math::fposmod(p_world_xz.y / MAX(8.0f, ocean_patch_size), 1.0f) * float(FFT_N);
+	int x0 = int(Math::floor(u)) % FFT_N;
+	int y0 = int(Math::floor(v)) % FFT_N;
+	int x1 = (x0 + 1) % FFT_N;
+	int y1 = (y0 + 1) % FFT_N;
+	float tx = u - Math::floor(u);
+	float ty = v - Math::floor(v);
+	const Vector4 &d00 = ocean_disp_cpu[y0 * FFT_N + x0];
+	const Vector4 &d10 = ocean_disp_cpu[y0 * FFT_N + x1];
+	const Vector4 &d01 = ocean_disp_cpu[y1 * FFT_N + x0];
+	const Vector4 &d11 = ocean_disp_cpu[y1 * FFT_N + x1];
+	Vector4 a = d00.lerp(d10, tx);
+	Vector4 b = d01.lerp(d11, tx);
+	return a.lerp(b, ty);
 }
 
 
@@ -818,8 +1198,18 @@ float HybridWater3D::get_water_height_at(const Vector3 &p_world_pos) const {
 	const Vector2 xz(float(p_world_pos.x), float(p_world_pos.z));
 	Vector2 g_grad;
 	Vector2 r_grad;
-	const float gy = _eval_gerstner_height_and_slope(xz, water_time, g_grad);
+	float gy = _eval_gerstner_height_and_slope(xz, water_time, g_grad);
 	const float ry = interactive_ripples_enabled ? _eval_ripples_height_and_slope(xz, water_time, r_grad) : 0.0f;
+	float shore_atten = 1.0f;
+	if (shore_sdf.is_valid() && shore_sdf->is_baked()) {
+		shore_atten = shore_sdf->get_wave_attenuation_at(p_world_pos, shore_wave_damping_distance);
+	}
+	if (water_mode == WATER_MODE_OCEAN_FFT && !ocean_disp_cpu.is_empty()) {
+		Vector4 fft_d = _sample_ocean_disp_cpu(xz);
+		gy = (gy * 0.25f + fft_d.y * wave_height) * shore_atten;
+	} else {
+		gy *= shore_atten;
+	}
 	return base_y + gy + ry;
 }
 
@@ -940,11 +1330,13 @@ void HybridWater3D::set_detection_collision_mask(uint32_t p_mask) {
 
 void HybridWater3D::set_wind_speed(float p_speed) {
 	wind_speed = CLAMP(p_speed, 0.0f, 35.0f);
+	ocean_spectrum_dirty = true;
 	_sync_shader_parameters();
 }
 
 void HybridWater3D::set_wind_direction(const Vector2 &p_dir) {
 	wind_direction = p_dir.length_squared() > 0.0001f ? p_dir.normalized() : Vector2(1.0f, 0.0f);
+	ocean_spectrum_dirty = true;
 	_sync_shader_parameters();
 }
 
@@ -1049,6 +1441,105 @@ void HybridWater3D::set_underwater_fog_density(float p_density) {
 void HybridWater3D::set_underwater_tint(const Color &p_tint) {
 	underwater_tint = p_tint;
 	_sync_shader_parameters();
+}
+
+void HybridWater3D::set_underwater_caustics_strength(float p_strength) {
+	underwater_caustics_strength = CLAMP(p_strength, 0.0f, 2.0f);
+	_sync_shader_parameters();
+}
+
+void HybridWater3D::set_underwater_god_rays_strength(float p_strength) {
+	underwater_god_rays_strength = CLAMP(p_strength, 0.0f, 2.0f);
+	_sync_shader_parameters();
+}
+
+void HybridWater3D::set_sun_direction(const Vector3 &p_dir) {
+	sun_direction = p_dir.length_squared() > 1e-6f ? p_dir.normalized() : Vector3(0.35f, 0.78f, -0.52f);
+}
+
+void HybridWater3D::force_update_underwater_state() {
+	_update_underwater_overlay();
+}
+
+void HybridWater3D::set_water_mode(WaterMode p_mode) {
+	water_mode = p_mode;
+	if (water_mode == WATER_MODE_OCEAN_FFT) {
+		ocean_spectrum_dirty = true;
+		_step_ocean_fft(water_time);
+	}
+	_sync_shader_parameters();
+}
+
+void HybridWater3D::set_ocean_fetch_km(float p_fetch_km) {
+	ocean_fetch_km = CLAMP(p_fetch_km, 2.0f, 500.0f);
+	ocean_spectrum_dirty = true;
+}
+
+void HybridWater3D::set_ocean_patch_size(float p_size) {
+	ocean_patch_size = CLAMP(p_size, 16.0f, 512.0f);
+	ocean_spectrum_dirty = true;
+	_sync_shader_parameters();
+}
+
+void HybridWater3D::set_ocean_peak_enhancement(float p_gamma) {
+	ocean_peak_enhancement = CLAMP(p_gamma, 1.0f, 7.0f);
+	ocean_spectrum_dirty = true;
+}
+
+void HybridWater3D::set_ocean_foam_jacobian_threshold(float p_threshold) {
+	ocean_foam_jacobian_threshold = CLAMP(p_threshold, 0.05f, 1.2f);
+	_sync_shader_parameters();
+}
+
+void HybridWater3D::set_ocean_foam_strength(float p_strength) {
+	ocean_foam_strength = CLAMP(p_strength, 0.0f, 2.0f);
+	_sync_shader_parameters();
+}
+
+void HybridWater3D::set_shore_sdf(const Ref<HybridShoreSDF> &p_sdf) {
+	shore_sdf = p_sdf;
+	_sync_shader_parameters();
+}
+
+void HybridWater3D::set_shore_wave_damping_distance(float p_dist) {
+	shore_wave_damping_distance = CLAMP(p_dist, 1.0f, 128.0f);
+	_sync_shader_parameters();
+}
+
+void HybridWater3D::set_shore_breaker_strength(float p_strength) {
+	shore_breaker_strength = CLAMP(p_strength, 0.0f, 2.0f);
+	_sync_shader_parameters();
+}
+
+void HybridWater3D::step_ocean_fft_now(double p_time) {
+	_step_ocean_fft(p_time >= 0.0 ? p_time : water_time);
+	_sync_shader_parameters();
+}
+
+Dictionary HybridWater3D::get_ocean_fft_stats() const {
+	float min_y = 0.0f;
+	float max_y = 0.0f;
+	float max_jac = 0.0f;
+	if (!ocean_disp_cpu.is_empty()) {
+		min_y = ocean_disp_cpu[0].y;
+		max_y = ocean_disp_cpu[0].y;
+		for (int i = 0; i < ocean_disp_cpu.size(); i++) {
+			min_y = MIN(min_y, ocean_disp_cpu[i].y);
+			max_y = MAX(max_y, ocean_disp_cpu[i].y);
+			max_jac = MAX(max_jac, ocean_disp_cpu[i].w);
+		}
+	}
+	Dictionary d;
+	d["water_mode"] = int(water_mode);
+	d["fft_resolution"] = FFT_N;
+	d["ocean_fetch_km"] = ocean_fetch_km;
+	d["ocean_patch_size"] = ocean_patch_size;
+	d["min_wave_y"] = min_y * wave_height;
+	d["max_wave_y"] = max_y * wave_height;
+	d["max_jacobian_fold"] = max_jac;
+	d["last_fft_step_ms"] = last_fft_step_ms;
+	d["has_shore_sdf"] = shore_sdf.is_valid() && shore_sdf->is_baked();
+	return d;
 }
 
 void HybridWater3D::set_interactive_ripples_enabled(bool p_enabled) {
@@ -1184,7 +1675,37 @@ void HybridWater3D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_underwater_fog_density"), &HybridWater3D::get_underwater_fog_density);
 	ClassDB::bind_method(D_METHOD("set_underwater_tint", "tint"), &HybridWater3D::set_underwater_tint);
 	ClassDB::bind_method(D_METHOD("get_underwater_tint"), &HybridWater3D::get_underwater_tint);
+	ClassDB::bind_method(D_METHOD("set_underwater_caustics_strength", "strength"), &HybridWater3D::set_underwater_caustics_strength);
+	ClassDB::bind_method(D_METHOD("get_underwater_caustics_strength"), &HybridWater3D::get_underwater_caustics_strength);
+	ClassDB::bind_method(D_METHOD("set_underwater_god_rays_strength", "strength"), &HybridWater3D::set_underwater_god_rays_strength);
+	ClassDB::bind_method(D_METHOD("get_underwater_god_rays_strength"), &HybridWater3D::get_underwater_god_rays_strength);
+	ClassDB::bind_method(D_METHOD("set_sun_direction", "direction"), &HybridWater3D::set_sun_direction);
+	ClassDB::bind_method(D_METHOD("get_sun_direction"), &HybridWater3D::get_sun_direction);
 	ClassDB::bind_method(D_METHOD("is_camera_underwater"), &HybridWater3D::is_camera_underwater);
+	ClassDB::bind_method(D_METHOD("force_update_underwater_state"), &HybridWater3D::force_update_underwater_state);
+
+	// Ocean FFT & Shore SDF (v3)
+	ClassDB::bind_method(D_METHOD("set_water_mode", "mode"), &HybridWater3D::set_water_mode);
+	ClassDB::bind_method(D_METHOD("get_water_mode"), &HybridWater3D::get_water_mode);
+	ClassDB::bind_method(D_METHOD("set_ocean_fetch_km", "fetch_km"), &HybridWater3D::set_ocean_fetch_km);
+	ClassDB::bind_method(D_METHOD("get_ocean_fetch_km"), &HybridWater3D::get_ocean_fetch_km);
+	ClassDB::bind_method(D_METHOD("set_ocean_patch_size", "size"), &HybridWater3D::set_ocean_patch_size);
+	ClassDB::bind_method(D_METHOD("get_ocean_patch_size"), &HybridWater3D::get_ocean_patch_size);
+	ClassDB::bind_method(D_METHOD("set_ocean_peak_enhancement", "gamma"), &HybridWater3D::set_ocean_peak_enhancement);
+	ClassDB::bind_method(D_METHOD("get_ocean_peak_enhancement"), &HybridWater3D::get_ocean_peak_enhancement);
+	ClassDB::bind_method(D_METHOD("set_ocean_foam_jacobian_threshold", "threshold"), &HybridWater3D::set_ocean_foam_jacobian_threshold);
+	ClassDB::bind_method(D_METHOD("get_ocean_foam_jacobian_threshold"), &HybridWater3D::get_ocean_foam_jacobian_threshold);
+	ClassDB::bind_method(D_METHOD("set_ocean_foam_strength", "strength"), &HybridWater3D::set_ocean_foam_strength);
+	ClassDB::bind_method(D_METHOD("get_ocean_foam_strength"), &HybridWater3D::get_ocean_foam_strength);
+	ClassDB::bind_method(D_METHOD("set_shore_sdf", "shore_sdf"), &HybridWater3D::set_shore_sdf);
+	ClassDB::bind_method(D_METHOD("get_shore_sdf"), &HybridWater3D::get_shore_sdf);
+	ClassDB::bind_method(D_METHOD("set_shore_wave_damping_distance", "distance"), &HybridWater3D::set_shore_wave_damping_distance);
+	ClassDB::bind_method(D_METHOD("get_shore_wave_damping_distance"), &HybridWater3D::get_shore_wave_damping_distance);
+	ClassDB::bind_method(D_METHOD("set_shore_breaker_strength", "strength"), &HybridWater3D::set_shore_breaker_strength);
+	ClassDB::bind_method(D_METHOD("get_shore_breaker_strength"), &HybridWater3D::get_shore_breaker_strength);
+	ClassDB::bind_method(D_METHOD("get_ocean_displacement_texture"), &HybridWater3D::get_ocean_displacement_texture);
+	ClassDB::bind_method(D_METHOD("step_ocean_fft_now", "time"), &HybridWater3D::step_ocean_fft_now, DEFVAL(-1.0));
+	ClassDB::bind_method(D_METHOD("get_ocean_fft_stats"), &HybridWater3D::get_ocean_fft_stats);
 
 	// Interactive Deformation
 	ClassDB::bind_method(D_METHOD("set_interactive_ripples_enabled", "enabled"), &HybridWater3D::set_interactive_ripples_enabled);
@@ -1263,6 +1784,20 @@ void HybridWater3D::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "underwater_effect_enabled"), "set_underwater_effect_enabled", "is_underwater_effect_enabled");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "underwater_fog_density", PROPERTY_HINT_RANGE, "0.01,1.0,0.01"), "set_underwater_fog_density", "get_underwater_fog_density");
 	ADD_PROPERTY(PropertyInfo(Variant::COLOR, "underwater_tint", PROPERTY_HINT_COLOR_NO_ALPHA), "set_underwater_tint", "get_underwater_tint");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "underwater_caustics_strength", PROPERTY_HINT_RANGE, "0.0,2.0,0.02"), "set_underwater_caustics_strength", "get_underwater_caustics_strength");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "underwater_god_rays_strength", PROPERTY_HINT_RANGE, "0.0,2.0,0.02"), "set_underwater_god_rays_strength", "get_underwater_god_rays_strength");
+	ADD_PROPERTY(PropertyInfo(Variant::VECTOR3, "sun_direction"), "set_sun_direction", "get_sun_direction");
+
+	ADD_GROUP("Ocean FFT & Shore SDF (v3)", "");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "water_mode", PROPERTY_HINT_ENUM, "Calm Lake/River (C-Infinity),Ocean FFT (JONSWAP)"), "set_water_mode", "get_water_mode");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "ocean_fetch_km", PROPERTY_HINT_RANGE, "2.0,500.0,2.0,suffix:km"), "set_ocean_fetch_km", "get_ocean_fetch_km");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "ocean_patch_size", PROPERTY_HINT_RANGE, "16.0,512.0,8.0,suffix:m"), "set_ocean_patch_size", "get_ocean_patch_size");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "ocean_peak_enhancement", PROPERTY_HINT_RANGE, "1.0,7.0,0.1"), "set_ocean_peak_enhancement", "get_ocean_peak_enhancement");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "ocean_foam_jacobian_threshold", PROPERTY_HINT_RANGE, "0.05,1.2,0.01"), "set_ocean_foam_jacobian_threshold", "get_ocean_foam_jacobian_threshold");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "ocean_foam_strength", PROPERTY_HINT_RANGE, "0.0,2.0,0.02"), "set_ocean_foam_strength", "get_ocean_foam_strength");
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "shore_sdf", PROPERTY_HINT_RESOURCE_TYPE, "HybridShoreSDF"), "set_shore_sdf", "get_shore_sdf");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "shore_wave_damping_distance", PROPERTY_HINT_RANGE, "1.0,128.0,0.5,suffix:m"), "set_shore_wave_damping_distance", "get_shore_wave_damping_distance");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "shore_breaker_strength", PROPERTY_HINT_RANGE, "0.0,2.0,0.02"), "set_shore_breaker_strength", "get_shore_breaker_strength");
 
 	ADD_GROUP("Interactive Deformation", "");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "interactive_ripples_enabled"), "set_interactive_ripples_enabled", "is_interactive_ripples_enabled");
@@ -1293,6 +1828,8 @@ void HybridWater3D::_bind_methods() {
 	BIND_ENUM_CONSTANT(PRESET_BREEZY_COAST);
 	BIND_ENUM_CONSTANT(PRESET_STORMY_OCEAN);
 	BIND_ENUM_CONSTANT(PRESET_TROPICAL_LAGOON);
+	BIND_ENUM_CONSTANT(WATER_MODE_CALM_LAKE_RIVER);
+	BIND_ENUM_CONSTANT(WATER_MODE_OCEAN_FFT);
 }
 
 #endif // _3D_DISABLED

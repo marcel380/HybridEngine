@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridShaderCookbook" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Native library of clean, commented Vulkan Forward+ shaders insertable in 1 click.
+	</brief_description>
+	<description>
+		[HybridShaderCookbook] bundles production-ready [code].gdshader[/code] recipes for [code]lava[/code], [code]refractive_glass[/code], [code]magic_portal[/code], [code]sparkling_snow[/code], [code]energy_shield[/code], and [code]low_ground_fog[/code]. Each entry can be instantiated directly as a [ShaderMaterial] or exported to a [code].gdshader[/code] file.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="create_shader_material" qualifiers="static">
+			<return type="ShaderMaterial" />
+			<param index="0" name="name" type="String" />
+			<description>
+				Creates a ready-to-use [ShaderMaterial] using the cookbook shader named [param name].
+			</description>
+		</method>
+		<method name="get_shader_code" qualifiers="static">
+			<return type="String" />
+			<param index="0" name="name" type="String" />
+			<description>
+				Returns the commented GLSL source code for cookbook shader [param name].
+			</description>
+		</method>
+		<method name="get_shader_description" qualifiers="static">
+			<return type="String" />
+			<param index="0" name="name" type="String" />
+			<description>
+				Returns a short human-readable description of cookbook shader [param name].
+			</description>
+		</method>
+		<method name="get_shader_names" qualifiers="static">
+			<return type="PackedStringArray" />
+			<description>
+				Returns all 6 built-in cookbook shader names.
+			</description>
+		</method>
+		<method name="save_shader_to_file" qualifiers="static">
+			<return type="int" enum="Error" />
+			<param index="0" name="name" type="String" />
+			<param index="1" name="path" type="String" />
+			<description>
+				Writes the cookbook shader [param name] to a [code].gdshader[/code] file at [param path].
+			</description>
+		</method>
+	</methods>
+</class>

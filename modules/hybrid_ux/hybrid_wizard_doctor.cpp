@@ -6,6 +6,7 @@
 /**************************************************************************/
 
 #include "hybrid_wizard_doctor.h"
+#include "hybrid_learning_tools.h"
 
 #include "hybrid_project_tools.h"
 
@@ -291,7 +292,7 @@ Node *HybridStarterKit::create_menus_ui() {
 }
 
 PackedStringArray HybridStarterKit::get_available_samples() {
-	return PackedStringArray({ "Water", "Terrain", "Toon", "Combat", "Dialogue", "Audio" });
+	return PackedStringArray({ "Water", "Sky", "Terrain", "Toon", "Combat", "Dialogue", "AI", "Audio" });
 }
 
 Node *HybridStarterKit::create_sample_scene(const String &p_sample_name) {
@@ -310,6 +311,13 @@ Node *HybridStarterKit::create_sample_scene(const String &p_sample_name) {
 	if (p_sample_name == "Water") {
 		if (Node *w = create_prefab("WaterLake")) {
 			root->add_child(w);
+		}
+	} else if (p_sample_name == "Sky") {
+		if (Node *s = _spawn_class_node(SNAME("HybridSkyWeather3D"), "SampleSkyWeather")) {
+			root->add_child(s);
+		}
+		if (Node *occ = _spawn_class_node(SNAME("HybridWeatherOcclusion"), "SampleWeatherOcclusion")) {
+			root->add_child(occ);
 		}
 	} else if (p_sample_name == "Terrain") {
 		if (Node *t = _spawn_class_node(SNAME("HybridTerrain3D"), "SampleTerrain")) {
@@ -332,6 +340,13 @@ Node *HybridStarterKit::create_sample_scene(const String &p_sample_name) {
 	} else if (p_sample_name == "Dialogue") {
 		if (Node *npc = create_prefab("DialogueNPC")) {
 			root->add_child(npc);
+		}
+	} else if (p_sample_name == "AI") {
+		if (Node *sq = _spawn_class_node(SNAME("HybridSquadDirector"), "SampleSquadDirector")) {
+			root->add_child(sq);
+		}
+		if (Node *bt = _spawn_class_node(SNAME("HybridBehaviorTree"), "SampleBehaviorTree")) {
+			root->add_child(bt);
 		}
 	} else if (p_sample_name == "Audio") {
 		if (Node *md = _spawn_class_node(SNAME("HybridMusicDirector"), "SampleMusicDirector")) {
@@ -681,4 +696,10 @@ void HybridDoctor::_bind_methods() {
 	ClassDB::bind_static_method("HybridDoctor", D_METHOD("audit_textures_vram", "project_dir"), &HybridDoctor::audit_textures_vram);
 	ClassDB::bind_static_method("HybridDoctor", D_METHOD("optimize_texture_import", "texture_path", "action"), &HybridDoctor::optimize_texture_import);
 	ClassDB::bind_static_method("HybridDoctor", D_METHOD("audit_pre_release", "project_dir"), &HybridDoctor::audit_pre_release);
+	ClassDB::bind_static_method("HybridDoctor", D_METHOD("get_gpu_budget_guide", "profile_name"), &HybridDoctor::get_gpu_budget_guide, DEFVAL(String()));
+}
+
+Dictionary HybridDoctor::get_gpu_budget_guide(const String &p_profile_name) {
+	String prof = p_profile_name.is_empty() ? HybridGPUBudgetGuide::detect_recommended_profile() : p_profile_name;
+	return HybridGPUBudgetGuide::get_profile(prof);
 }

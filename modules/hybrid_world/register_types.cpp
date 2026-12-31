@@ -26,6 +26,7 @@
 #include "hybrid_terrain_3d.h"
 #include "hybrid_volumetric_nav_3d.h"
 #include "hybrid_voxel_cave_erosion.h"
+#include "hybrid_weather_fx.h"
 #include "hybrid_world_partitioner.h"
 #include "hybrid_world_streamer_3d.h"
 #endif // _3D_DISABLED
@@ -68,6 +69,8 @@ void initialize_hybrid_world_module(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(HybridVoxelCave3D);
 	GDREGISTER_CLASS(HybridTerrainErosion);
 	GDREGISTER_CLASS(HybridInteriorPortal3D);
+	GDREGISTER_CLASS(HybridWeatherOcclusion);
+	GDREGISTER_CLASS(HybridSurfaceWeatherFX);
 #endif // _3D_DISABLED
 
 	hybrid_async_loader_singleton = memnew(HybridAsyncLoader);

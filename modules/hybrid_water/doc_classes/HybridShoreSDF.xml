@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridShoreSDF" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Automatic 2D Euclidean Signed Distance Field (SDF) of shorelines baked from heightmaps or HybridTerrain3D.
+	</brief_description>
+	<description>
+		[HybridShoreSDF] computes an exact metric signed distance to the shoreline in linear time (negative underwater, positive inland, zero at the beach). Assign it to [HybridWater3D] for automatic wave attenuation near beaches, wet-sand bands, and optional ocean surf breakers.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="bake_from_heightmap">
+			<return type="bool" />
+			<param index="0" name="heightmap" type="Image" />
+			<param index="1" name="world_size" type="Vector2" />
+			<param index="2" name="world_origin" type="Vector2" />
+			<param index="3" name="water_level" type="float" default="0.0" />
+			<param index="4" name="height_scale" type="float" default="1.0" />
+			<param index="5" name="height_offset" type="float" default="0.0" />
+			<param index="6" name="sdf_resolution" type="int" default="128" />
+			<description>
+				Bakes the 2D Euclidean shoreline SDF from a heightmap [Image].
+			</description>
+		</method>
+		<method name="bake_from_terrain">
+			<return type="bool" />
+			<param index="0" name="terrain_node" type="Node" />
+			<param index="1" name="water_level" type="float" default="0.0" />
+			<param index="2" name="sdf_resolution" type="int" default="128" />
+			<description>
+				Samples [param terrain_node] (such as [HybridTerrain3D]) and bakes its shoreline SDF automatically.
+			</description>
+		</method>
+		<method name="bake_procedural_coast">
+			<return type="void" />
+			<param index="0" name="world_size" type="Vector2" />
+			<param index="1" name="world_origin" type="Vector2" />
+			<param index="2" name="coast_x" type="float" default="0.0" />
+			<param index="3" name="sdf_resolution" type="int" default="128" />
+			<description>
+				Bakes a smooth procedural coastline SDF for quick ocean testing.
+			</description>
+		</method>
+		<method name="get_resolution" qualifiers="const">
+			<return type="int" />
+			<description>
+				Returns the baked SDF grid resolution.
+			</description>
+		</method>
+		<method name="get_sdf_texture" qualifiers="const">
+			<return type="ImageTexture" />
+			<description>
+				Returns the floating-point metric SDF texture ([constant Image.FORMAT_RF]).
+			</description>
+		</method>
+		<method name="get_signed_distance_at" qualifiers="const">
+			<return type="float" />
+			<param index="0" name="world_pos" type="Vector3" />
+			<description>
+				Samples bilinearly interpolated signed distance to the shoreline in meters (negative underwater, positive inland).
+			</description>
+		</method>
+		<method name="get_stats" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				Returns SDF resolution, world bounds, and last bake duration in milliseconds.
+			</description>
+		</method>
+		<method name="get_water_level" qualifiers="const">
+			<return type="float" />
+			<description>
+				Returns the sea level Y coordinate used during baking.
+			</description>
+		</method>
+		<method name="get_wave_attenuation_at" qualifiers="const">
+			<return type="float" />
+			<param index="0" name="world_pos" type="Vector3" />
+			<param index="1" name="damping_distance" type="float" default="18.0" />
+			<description>
+				Returns a smooth [code]0..1[/code] multiplier that attenuates wave amplitude approaching the shoreline.
+			</description>
+		</method>
+		<method name="get_wet_sand_factor_at" qualifiers="const">
+			<return type="float" />
+			<param index="0" name="world_pos" type="Vector3" />
+			<param index="1" name="wet_band_m" type="float" default="4.0" />
+			<description>
+				Returns a [code]0..1[/code] wet-sand darkening blend factor near the waterline.
+			</description>
+		</method>
+		<method name="get_world_origin" qualifiers="const">
+			<return type="Vector2" />
+			<description>
+				Returns the minimum XZ corner covered by the SDF in world meters.
+			</description>
+		</method>
+		<method name="get_world_size" qualifiers="const">
+			<return type="Vector2" />
+			<description>
+				Returns the XZ world dimensions covered by the SDF in meters.
+			</description>
+		</method>
+		<method name="is_baked" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Returns [code]true[/code] if SDF data has been baked.
+			</description>
+		</method>
+	</methods>
+</class>

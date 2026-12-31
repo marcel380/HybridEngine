@@ -11,8 +11,11 @@
 
 #include "core/config/engine.h"
 #include "core/config/project_settings.h"
+#include "core/io/image.h"
 #include "core/math/math_funcs.h"
 #include "core/object/class_db.h"
+#include "core/os/time.h"
+#include "hybrid_weather_fx.h"
 #include "scene/3d/camera_3d.h"
 #include "scene/3d/gpu_particles_3d.h"
 #include "scene/3d/light_3d.h"
@@ -43,6 +46,13 @@ uniform float u_cloud_alt_max = 2600.0;
 uniform vec2 u_cloud_wind_offset = vec2(0.0);
 uniform float u_temporal_jitter = 0.0;
 uniform float u_haze = 0.25;
+
+// T021 + T022: Hillaire 2020 Physical Atmosphere LUTs & High-Altitude Cirrus Layer.
+uniform float u_hillaire_enabled = 1.0;
+uniform sampler2D u_transmittance_lut : filter_linear, repeat_disable;
+uniform sampler2D u_multiscatter_lut : filter_linear, repeat_disable;
+uniform float u_cirrus_coverage = 0.28;
+uniform float u_cirrus_altitude = 8500.0;
 
 float hash31(vec3 p) {
 	p = fract(p * 0.1031);
@@ -121,6 +131,27 @@ void sky() {
 	float up_t = pow(clamp(rd.y, 0.0, 1.0), 0.55);
 	vec3 sky_col = mix(horizon, zenith, up_t);
 
+	// T021: Physically Based Hillaire 2020 Atmosphere LUT modulation (Rayleigh + Mie + Ozone + Multi-Scattering).
+	if (u_hillaire_enabled > 0.5 && rd.y >= -0.05) {
+		float view_mu = clamp((rd.y + 0.25) / 1.25, 0.0, 1.0);
+		float sun_mu = clamp((sun_elev + 0.25) / 1.25, 0.0, 1.0);
+		vec3 trans_view = texture(u_transmittance_lut, vec2(view_mu, 0.04)).rgb;
+		vec3 trans_sun = texture(u_transmittance_lut, vec2(sun_mu, 0.04)).rgb;
+		vec3 ms_col = texture(u_multiscatter_lut, vec2(sun_mu, 0.08)).rgb;
+
+		float cos_s = dot(rd, sun_d);
+		float rayleigh_phase = 0.0596831 * (1.0 + cos_s * cos_s);
+		float mie_phase = hg_phase(cos_s, 0.78);
+		vec3 beta_r = vec3(0.005802, 0.013558, 0.033100) * 95.0;
+		vec3 beta_m = vec3(0.003996) * 58.0;
+
+		float opt_path = 1.0 / (max(rd.y, 0.025) + 0.12);
+		vec3 scatter_in = (beta_r * rayleigh_phase + beta_m * mie_phase * 0.35) * trans_sun * (1.0 - exp(-opt_path * 0.22));
+		vec3 hillaire_sky = (scatter_in * 3.4 + ms_col * 0.95) * (0.25 + 0.75 * trans_view) * max(0.05, day_t * 1.15);
+		// Blend seamlessly with night sky when sun is below horizon.
+		sky_col = mix(sky_col, max(hillaire_sky, sky_col * 0.28), smoothstep(-0.08, 0.18, sun_elev));
+	}
+
 	// Ground hemisphere reflection fallback.
 	if (rd.y < 0.0) {
 		vec3 ground_col = mix(vec3(0.03, 0.035, 0.04), vec3(0.16, 0.17, 0.15), day_t);
@@ -155,6 +186,18 @@ void sky() {
 			float twinkle = 0.65 + 0.35 * sin(TIME * 2.5 + s_rnd * 120.0);
 			sky_col += vec3(0.85, 0.90, 1.0) * ((s_rnd - 0.9965) / 0.0035) * twinkle * u_star_intensity * smoothstep(0.05, 0.35, rd.y);
 		}
+	}
+
+	// T022: High-altitude wispy Cirrus layer above the Cumulus deck.
+	if (u_volumetric_clouds_enabled > 0.5 && u_cirrus_coverage > 0.02 && rd.y > 0.04) {
+		float t_cirrus = min(u_cirrus_altitude / max(rd.y, 0.05), 48000.0);
+		vec2 cpos = (POSITION.xz + rd.xz * t_cirrus + u_cloud_wind_offset * 1.45) * 0.00018;
+		float c1 = cloud_fbm(vec3(cpos.x, 1.3, cpos.y));
+		float c2 = cloud_fbm(vec3(cpos.x * 2.4 + 3.1, 2.7, cpos.y * 1.8 - 1.9));
+		float cirrus_mask = smoothstep(1.0 - u_cirrus_coverage * 0.75, 0.92, c1 * 0.65 + c2 * 0.35);
+		cirrus_mask *= smoothstep(0.04, 0.22, rd.y) * 0.42;
+		vec3 cirrus_col = mix(vec3(0.08, 0.10, 0.16), u_sun_color * (0.85 + 0.35 * sunset_t) + vec3(0.22, 0.26, 0.34), day_t);
+		sky_col = mix(sky_col, cirrus_col, clamp(cirrus_mask, 0.0, 0.65));
 	}
 
 	// 3D Raymarched Volumetric Clouds (bounded step count for 1080p60 on RX 580).
@@ -343,9 +386,120 @@ void HybridSkyWeather3D::_ensure_global_shader_params() {
 		ensure_param(SNAME("hybrid_wind_strength"), RSE::GLOBAL_VAR_TYPE_FLOAT, wind_strength);
 		ensure_param(SNAME("hybrid_cloud_coverage"), RSE::GLOBAL_VAR_TYPE_FLOAT, cloud_coverage);
 		ensure_param(SNAME("hybrid_cloud_shadow_offset"), RSE::GLOBAL_VAR_TYPE_VEC2, Vector2());
+		ensure_param(SNAME("hybrid_cloud_shadow_scale"), RSE::GLOBAL_VAR_TYPE_FLOAT, cloud_shadow_scale);
 		s_globals_added = true;
 	}
 	global_params_registered = true;
+}
+
+void HybridSkyWeather3D::_rebuild_hillaire_luts() {
+	const uint64_t t0 = Time::get_singleton() ? Time::get_singleton()->get_ticks_usec() : 0;
+
+	// Hillaire 2020 physical constants (planet radius 6360 km, atmosphere 100 km).
+	constexpr float Rp = 6360.0f;
+	constexpr float Ra = 6460.0f;
+	const Vector3 beta_r = Vector3(5.802e-3f, 13.558e-3f, 33.1e-3f) * rayleigh_scale;
+	const float beta_m_ext = 4.44e-3f * mie_scale;
+	const float beta_m_sca = 3.996e-3f * mie_scale;
+	const Vector3 beta_o = Vector3(0.650e-3f, 1.881e-3f, 0.085e-3f) * ozone_scale;
+
+	auto sample_transmittance = [&](float p_alt_km, float p_mu) -> Vector3 {
+		float r = Rp + CLAMP(p_alt_km, 0.0f, 99.5f);
+		float disc = r * r * (p_mu * p_mu - 1.0f) + Ra * Ra;
+		float dist = MAX(0.1f, -r * p_mu + Math::sqrt(MAX(0.0f, disc)));
+		constexpr int STEPS = 16;
+		float ds = dist / float(STEPS);
+		Vector3 od;
+		for (int s = 0; s < STEPS; s++) {
+			float t = (float(s) + 0.5f) * ds;
+			float sr = Math::sqrt(r * r + t * t + 2.0f * r * t * p_mu);
+			float h = MAX(0.0f, sr - Rp);
+			float hr = Math::exp(-h / 8.0f);
+			float hm = Math::exp(-h / 1.2f);
+			float ho = MAX(0.0f, 1.0f - Math::abs(h - 25.0f) / 15.0f);
+			od += (beta_r * hr + Vector3(beta_m_ext, beta_m_ext, beta_m_ext) * hm + beta_o * ho) * ds;
+		}
+		return Vector3(Math::exp(-od.x), Math::exp(-od.y), Math::exp(-od.z));
+	};
+
+	// 1. Transmittance LUT (64 x 32 RGBAF).
+	Ref<Image> trans_img = Image::create_empty(64, 32, false, Image::FORMAT_RGBAF);
+	for (int y = 0; y < 32; y++) {
+		float alt_km = (float(y) / 31.0f) * 95.0f;
+		for (int x = 0; x < 64; x++) {
+			float u = float(x) / 63.0f;
+			float mu = -0.25f + u * 1.25f;
+			Vector3 tr = sample_transmittance(alt_km, mu);
+			trans_img->set_pixel(x, y, Color(tr.x, tr.y, tr.z, 1.0f));
+		}
+	}
+	if (transmittance_lut.is_null()) {
+		transmittance_lut = ImageTexture::create_from_image(trans_img);
+	} else {
+		transmittance_lut->set_image(trans_img);
+	}
+
+	// 2. Isotropic Multi-Scattering LUT (32 x 32 RGBAF, Hillaire eq. 5-10).
+	Ref<Image> ms_img = Image::create_empty(32, 32, false, Image::FORMAT_RGBAF);
+	for (int y = 0; y < 32; y++) {
+		float alt_km = (float(y) / 31.0f) * 90.0f;
+		float hr = Math::exp(-alt_km / 8.0f);
+		float hm = Math::exp(-alt_km / 1.2f);
+		Vector3 sca = beta_r * hr + Vector3(beta_m_sca, beta_m_sca, beta_m_sca) * hm;
+		for (int x = 0; x < 32; x++) {
+			float u = float(x) / 31.0f;
+			float mu = -0.25f + u * 1.25f;
+			Vector3 tr_sun = sample_transmittance(alt_km, mu);
+			// Second-order isotropic transfer factor f_ms.
+			Vector3 f_ms = Vector3(
+					CLAMP(sca.x * 16.0f, 0.0f, 0.85f),
+					CLAMP(sca.y * 16.0f, 0.0f, 0.85f),
+					CLAMP(sca.z * 16.0f, 0.0f, 0.85f));
+			Vector3 L2 = Vector3(
+					tr_sun.x * sca.x * 38.0f / MAX(0.15f, 1.0f - f_ms.x),
+					tr_sun.y * sca.y * 38.0f / MAX(0.15f, 1.0f - f_ms.y),
+					tr_sun.z * sca.z * 38.0f / MAX(0.15f, 1.0f - f_ms.z));
+			ms_img->set_pixel(x, y, Color(CLAMP(L2.x, 0.0f, 4.0f), CLAMP(L2.y, 0.0f, 4.0f), CLAMP(L2.z, 0.0f, 4.0f), 1.0f));
+		}
+	}
+	if (multiscatter_lut.is_null()) {
+		multiscatter_lut = ImageTexture::create_from_image(ms_img);
+	} else {
+		multiscatter_lut->set_image(ms_img);
+	}
+
+	luts_dirty = false;
+	if (Time::get_singleton()) {
+		last_lut_bake_ms = double(Time::get_singleton()->get_ticks_usec() - t0) / 1000.0;
+	}
+}
+
+void HybridSkyWeather3D::_update_cloud_shadow_texture() {
+	constexpr int RES = 64;
+	if (cloud_shadow_image.is_null()) {
+		cloud_shadow_image = Image::create_empty(RES, RES, false, Image::FORMAT_RGBA8);
+		cloud_shadow_texture = ImageTexture::create_from_image(cloud_shadow_image);
+	}
+	const Vector3 sun_d = get_sun_direction();
+	const float sun_y = MAX(0.15f, float(sun_d.y));
+	const Vector2 sun_proj = Vector2(float(sun_d.x), float(sun_d.z)) * (cloud_altitude_min / sun_y);
+
+	for (int z = 0; z < RES; z++) {
+		const float wz = (float(z) / float(RES) - 0.5f) * 2048.0f;
+		for (int x = 0; x < RES; x++) {
+			const float wx = (float(x) / float(RES) - 0.5f) * 2048.0f;
+			float trans = 1.0f;
+			if (volumetric_clouds_enabled && cloud_shadows_enabled && cloud_coverage > 0.05f) {
+				Vector2 p = Vector2(wx, wz) + sun_proj + cloud_wind_offset;
+				float n = hybrid_sky_detail::noise2d_sky(p.x * cloud_shadow_scale, p.y * cloud_shadow_scale);
+				float occ = CLAMP((n - (1.0f - cloud_coverage)) * 2.2f, 0.0f, 0.70f);
+				float cirrus_occ = cirrus_coverage * 0.12f * hybrid_sky_detail::noise2d_sky(p.x * 0.00018f, p.y * 0.00018f);
+				trans = CLAMP(1.0f - occ - cirrus_occ, 0.25f, 1.0f);
+			}
+			cloud_shadow_image->set_pixel(x, z, Color(trans, trans, trans, 1.0f));
+		}
+	}
+	cloud_shadow_texture->update(cloud_shadow_image);
 }
 
 void HybridSkyWeather3D::_ensure_internal_nodes() {
@@ -427,6 +581,12 @@ void HybridSkyWeather3D::_ensure_internal_nodes() {
 		}
 	}
 	_ensure_global_shader_params();
+	if (luts_dirty || transmittance_lut.is_null()) {
+		_rebuild_hillaire_luts();
+	}
+	if (cloud_shadow_texture.is_null()) {
+		_update_cloud_shadow_texture();
+	}
 }
 
 void HybridSkyWeather3D::_apply_profile_immediate(const WeatherProfile &p_p) {
@@ -478,6 +638,7 @@ void HybridSkyWeather3D::_sync_global_shader_params() {
 	rs->global_shader_parameter_set(SNAME("hybrid_wind_strength"), wind_strength);
 	rs->global_shader_parameter_set(SNAME("hybrid_cloud_coverage"), cloud_coverage);
 	rs->global_shader_parameter_set(SNAME("hybrid_cloud_shadow_offset"), cloud_wind_offset);
+	rs->global_shader_parameter_set(SNAME("hybrid_cloud_shadow_scale"), cloud_shadow_scale);
 }
 
 void HybridSkyWeather3D::_sync_precipitation() {
@@ -509,8 +670,12 @@ void HybridSkyWeather3D::_sync_precipitation() {
 }
 
 void HybridSkyWeather3D::_update_atmosphere(double p_delta) {
+	const uint64_t t0 = Time::get_singleton() ? Time::get_singleton()->get_ticks_usec() : 0;
 	weather_time += p_delta;
 	frame_counter++;
+	if (luts_dirty || transmittance_lut.is_null()) {
+		_rebuild_hillaire_luts();
+	}
 
 	if (auto_advance_time && day_duration_seconds > 1.0f) {
 		time_of_day = Math::fposmod(time_of_day + float(p_delta) * (24.0f / day_duration_seconds), 24.0f);
@@ -598,6 +763,20 @@ void HybridSkyWeather3D::_update_atmosphere(double p_delta) {
 		sky_material->set_shader_parameter("u_temporal_jitter", jitter);
 		float haze = CLAMP(fog_density * 42.0f + rain_intensity * 0.35f + snow_intensity * 0.30f, 0.05f, 0.90f);
 		sky_material->set_shader_parameter("u_haze", haze);
+		sky_material->set_shader_parameter("u_hillaire_enabled", hillaire_atmosphere_enabled ? 1.0f : 0.0f);
+		if (transmittance_lut.is_valid()) {
+			sky_material->set_shader_parameter("u_transmittance_lut", transmittance_lut);
+		}
+		if (multiscatter_lut.is_valid()) {
+			sky_material->set_shader_parameter("u_multiscatter_lut", multiscatter_lut);
+		}
+		sky_material->set_shader_parameter("u_cirrus_coverage", cirrus_coverage);
+		sky_material->set_shader_parameter("u_cirrus_altitude", cirrus_altitude);
+	}
+
+	cloud_shadow_frame_div++;
+	if (cloud_shadow_texture.is_null() || (cloud_shadow_frame_div % 4 == 0) || p_delta == 0.0) {
+		_update_cloud_shadow_texture();
 	}
 
 	if (env_resource.is_valid()) {
@@ -630,6 +809,10 @@ void HybridSkyWeather3D::_update_atmosphere(double p_delta) {
 				child->call(SNAME("set_snow_amount"), snow_accumulation);
 			}
 		}
+	}
+
+	if (Time::get_singleton()) {
+		last_atmosphere_update_ms = double(Time::get_singleton()->get_ticks_usec() - t0) / 1000.0;
 	}
 }
 
@@ -703,6 +886,53 @@ void HybridSkyWeather3D::set_wetness(float p_wetness) { wetness = CLAMP(p_wetnes
 void HybridSkyWeather3D::set_snow_accumulation(float p_snow) { snow_accumulation = CLAMP(p_snow, 0.0f, 1.0f); }
 void HybridSkyWeather3D::set_auto_sync_scene_world(bool p_sync) { auto_sync_scene_world = p_sync; }
 
+void HybridSkyWeather3D::set_hillaire_atmosphere_enabled(bool p_enabled) { hillaire_atmosphere_enabled = p_enabled; }
+void HybridSkyWeather3D::set_rayleigh_scale(float p_scale) {
+	rayleigh_scale = CLAMP(p_scale, 0.1f, 4.0f);
+	luts_dirty = true;
+}
+void HybridSkyWeather3D::set_mie_scale(float p_scale) {
+	mie_scale = CLAMP(p_scale, 0.1f, 4.0f);
+	luts_dirty = true;
+}
+void HybridSkyWeather3D::set_ozone_scale(float p_scale) {
+	ozone_scale = CLAMP(p_scale, 0.0f, 4.0f);
+	luts_dirty = true;
+}
+void HybridSkyWeather3D::set_cirrus_coverage(float p_coverage) { cirrus_coverage = CLAMP(p_coverage, 0.0f, 1.0f); }
+void HybridSkyWeather3D::set_cirrus_altitude(float p_altitude) { cirrus_altitude = CLAMP(p_altitude, 3500.0f, 14000.0f); }
+void HybridSkyWeather3D::set_weather_occlusion_path(const NodePath &p_path) { weather_occlusion_path = p_path; }
+
+void HybridSkyWeather3D::rebuild_atmosphere_luts() {
+	_rebuild_hillaire_luts();
+	_update_cloud_shadow_texture();
+}
+
+Color HybridSkyWeather3D::evaluate_aerial_perspective(float p_distance_m, float p_sun_elevation) const {
+	float dist_km = MAX(0.0f, p_distance_m * 0.001f);
+	float day_t = CLAMP((p_sun_elevation + 0.08f) / 0.30f, 0.0f, 1.0f);
+	float sunset_t = CLAMP(1.0f - Math::abs(p_sun_elevation - 0.06f) / 0.22f, 0.0f, 1.0f);
+	float ext_r = Math::exp(-dist_km * 0.045f * rayleigh_scale);
+	float ext_g = Math::exp(-dist_km * 0.075f * rayleigh_scale);
+	float ext_b = Math::exp(-dist_km * 0.135f * rayleigh_scale);
+	Color inscatter = Color(0.56f, 0.74f, 0.96f).lerp(Color(0.95f, 0.54f, 0.28f), sunset_t * 0.7f) * (0.12f + 0.88f * day_t);
+	float alpha = CLAMP(1.0f - (ext_r + ext_g + ext_b) / 3.0f, 0.0f, 0.95f);
+	return Color(inscatter.r, inscatter.g, inscatter.b, alpha);
+}
+
+Dictionary HybridSkyWeather3D::get_atmosphere_stats() const {
+	Dictionary d;
+	d["hillaire_enabled"] = hillaire_atmosphere_enabled;
+	d["transmittance_lut_ready"] = transmittance_lut.is_valid();
+	d["multiscatter_lut_ready"] = multiscatter_lut.is_valid();
+	d["cloud_shadow_texture_ready"] = cloud_shadow_texture.is_valid();
+	d["last_atmosphere_update_ms"] = last_atmosphere_update_ms;
+	d["last_lut_bake_ms"] = last_lut_bake_ms;
+	d["cirrus_coverage"] = cirrus_coverage;
+	d["cloud_coverage"] = cloud_coverage;
+	return d;
+}
+
 void HybridSkyWeather3D::step_weather_now(double p_delta) {
 	_ensure_internal_nodes();
 	_update_atmosphere(p_delta);
@@ -742,6 +972,26 @@ void HybridSkyWeather3D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_snow_accumulation"), &HybridSkyWeather3D::get_snow_accumulation);
 	ClassDB::bind_method(D_METHOD("set_auto_sync_scene_world", "sync"), &HybridSkyWeather3D::set_auto_sync_scene_world);
 	ClassDB::bind_method(D_METHOD("is_auto_sync_scene_world"), &HybridSkyWeather3D::is_auto_sync_scene_world);
+	ClassDB::bind_method(D_METHOD("set_hillaire_atmosphere_enabled", "enabled"), &HybridSkyWeather3D::set_hillaire_atmosphere_enabled);
+	ClassDB::bind_method(D_METHOD("is_hillaire_atmosphere_enabled"), &HybridSkyWeather3D::is_hillaire_atmosphere_enabled);
+	ClassDB::bind_method(D_METHOD("set_rayleigh_scale", "scale"), &HybridSkyWeather3D::set_rayleigh_scale);
+	ClassDB::bind_method(D_METHOD("get_rayleigh_scale"), &HybridSkyWeather3D::get_rayleigh_scale);
+	ClassDB::bind_method(D_METHOD("set_mie_scale", "scale"), &HybridSkyWeather3D::set_mie_scale);
+	ClassDB::bind_method(D_METHOD("get_mie_scale"), &HybridSkyWeather3D::get_mie_scale);
+	ClassDB::bind_method(D_METHOD("set_ozone_scale", "scale"), &HybridSkyWeather3D::set_ozone_scale);
+	ClassDB::bind_method(D_METHOD("get_ozone_scale"), &HybridSkyWeather3D::get_ozone_scale);
+	ClassDB::bind_method(D_METHOD("set_cirrus_coverage", "coverage"), &HybridSkyWeather3D::set_cirrus_coverage);
+	ClassDB::bind_method(D_METHOD("get_cirrus_coverage"), &HybridSkyWeather3D::get_cirrus_coverage);
+	ClassDB::bind_method(D_METHOD("set_cirrus_altitude", "altitude"), &HybridSkyWeather3D::set_cirrus_altitude);
+	ClassDB::bind_method(D_METHOD("get_cirrus_altitude"), &HybridSkyWeather3D::get_cirrus_altitude);
+	ClassDB::bind_method(D_METHOD("set_weather_occlusion_path", "path"), &HybridSkyWeather3D::set_weather_occlusion_path);
+	ClassDB::bind_method(D_METHOD("get_weather_occlusion_path"), &HybridSkyWeather3D::get_weather_occlusion_path);
+	ClassDB::bind_method(D_METHOD("get_transmittance_lut"), &HybridSkyWeather3D::get_transmittance_lut);
+	ClassDB::bind_method(D_METHOD("get_multiscatter_lut"), &HybridSkyWeather3D::get_multiscatter_lut);
+	ClassDB::bind_method(D_METHOD("get_cloud_shadow_texture"), &HybridSkyWeather3D::get_cloud_shadow_texture);
+	ClassDB::bind_method(D_METHOD("evaluate_aerial_perspective", "distance_m", "sun_elevation"), &HybridSkyWeather3D::evaluate_aerial_perspective);
+	ClassDB::bind_method(D_METHOD("get_atmosphere_stats"), &HybridSkyWeather3D::get_atmosphere_stats);
+	ClassDB::bind_method(D_METHOD("rebuild_atmosphere_luts"), &HybridSkyWeather3D::rebuild_atmosphere_luts);
 
 	ClassDB::bind_method(D_METHOD("get_sun_direction"), &HybridSkyWeather3D::get_sun_direction);
 	ClassDB::bind_method(D_METHOD("get_moon_direction"), &HybridSkyWeather3D::get_moon_direction);
@@ -766,6 +1016,14 @@ void HybridSkyWeather3D::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "wetness", PROPERTY_HINT_RANGE, "0.0,1.0,0.01"), "set_wetness", "get_wetness");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "snow_accumulation", PROPERTY_HINT_RANGE, "0.0,1.0,0.01"), "set_snow_accumulation", "get_snow_accumulation");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "auto_sync_scene_world"), "set_auto_sync_scene_world", "is_auto_sync_scene_world");
+	ADD_GROUP("Physical Atmosphere (Hillaire 2020)", "");
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "hillaire_atmosphere_enabled"), "set_hillaire_atmosphere_enabled", "is_hillaire_atmosphere_enabled");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "rayleigh_scale", PROPERTY_HINT_RANGE, "0.1,4.0,0.05"), "set_rayleigh_scale", "get_rayleigh_scale");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "mie_scale", PROPERTY_HINT_RANGE, "0.1,4.0,0.05"), "set_mie_scale", "get_mie_scale");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "ozone_scale", PROPERTY_HINT_RANGE, "0.0,4.0,0.05"), "set_ozone_scale", "get_ozone_scale");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "cirrus_coverage", PROPERTY_HINT_RANGE, "0.0,1.0,0.01"), "set_cirrus_coverage", "get_cirrus_coverage");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "cirrus_altitude", PROPERTY_HINT_RANGE, "3500.0,14000.0,100.0,suffix:m"), "set_cirrus_altitude", "get_cirrus_altitude");
+	ADD_PROPERTY(PropertyInfo(Variant::NODE_PATH, "weather_occlusion_path"), "set_weather_occlusion_path", "get_weather_occlusion_path");
 
 	BIND_ENUM_CONSTANT(WEATHER_CLEAR);
 	BIND_ENUM_CONSTANT(WEATHER_CLOUDY);

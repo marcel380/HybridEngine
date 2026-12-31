@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridSampleLauncher" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Resolves and opens runnable 1-click example scenes from the Inspector for any Hybrid* node.
+	</brief_description>
+	<description>
+		[HybridSampleLauncher] maps core [code]Hybrid*[/code] classes to interactive mini-scenes ([code]Water, Sky, Terrain, Toon, Combat, Dialogue, AI, Audio[/code]) and powers the Inspector's [b]Open Example Scene[/b] button.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="create_sample_for_class" qualifiers="static">
+			<return type="Node" />
+			<param index="0" name="class_name" type="String" />
+			<description>
+				Instantiates the runnable example scene matching [param class_name].
+			</description>
+		</method>
+		<method name="get_sample_topic_for_class" qualifiers="static">
+			<return type="String" />
+			<param index="0" name="class_name" type="String" />
+			<description>
+				Returns the sample topic name associated with [param class_name], or an empty string if unsupported.
+			</description>
+		</method>
+		<method name="get_supported_topics" qualifiers="static">
+			<return type="PackedStringArray" />
+			<description>
+				Returns all 8 built-in example scene topics.
+			</description>
+		</method>
+		<method name="save_sample_scene" qualifiers="static">
+			<return type="String" />
+			<param index="0" name="topic" type="String" />
+			<param index="1" name="save_path" type="String" default="&quot;&quot;" />
+			<description>
+				Packs and saves the example scene for [param topic] to disk and returns the saved path.
+			</description>
+		</method>
+	</methods>
+</class>

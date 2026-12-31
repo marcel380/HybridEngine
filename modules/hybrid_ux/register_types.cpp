@@ -9,6 +9,7 @@
 
 #include "hybrid_art_tools.h"
 #include "hybrid_devex_tools.h"
+#include "hybrid_learning_tools.h"
 #include "hybrid_level_tools.h"
 #include "hybrid_playtest_tools.h"
 #include "hybrid_project_tools.h"
@@ -23,8 +24,10 @@
 
 #ifdef TOOLS_ENABLED
 #include "editor/editor_interface.h"
+#include "editor/inspector/editor_inspector.h"
 #include "editor/plugins/editor_plugin.h"
 #include "scene/gui/box_container.h"
+#include "scene/gui/button.h"
 #include "scene/gui/dialogs.h"
 #include "scene/gui/item_list.h"
 #include "scene/gui/line_edit.h"
@@ -33,6 +36,40 @@
 #ifndef _3D_DISABLED
 #include "scene/3d/camera_3d.h"
 #endif
+
+// P081: Native EditorInspectorPlugin adding 1-click "Open Example Scene" button on Hybrid* nodes.
+class HybridInspectorSamplePlugin : public EditorInspectorPlugin {
+	GDCLASS(HybridInspectorSamplePlugin, EditorInspectorPlugin);
+
+	void _on_open_sample_pressed(const String &p_topic) {
+		String saved = HybridSampleLauncher::save_sample_scene(p_topic);
+		if (!saved.is_empty() && EditorInterface::get_singleton()) {
+			EditorInterface::get_singleton()->open_scene_from_path(saved);
+		}
+	}
+
+public:
+	virtual bool can_handle(Object *p_object) override {
+		if (!p_object) {
+			return false;
+		}
+		return !HybridSampleLauncher::get_sample_topic_for_class(p_object->get_class()).is_empty();
+	}
+
+	virtual void parse_begin(Object *p_object) override {
+		if (!p_object) {
+			return;
+		}
+		String topic = HybridSampleLauncher::get_sample_topic_for_class(p_object->get_class());
+		if (topic.is_empty()) {
+			return;
+		}
+		Button *btn = memnew(Button);
+		btn->set_text(vformat("Open Example Scene (%s)", topic));
+		btn->connect(SceneStringName(pressed), callable_mp(this, &HybridInspectorSamplePlugin::_on_open_sample_pressed).bind(topic));
+		add_custom_control(btn);
+	}
+};
 
 // #96: Universal Ctrl+K Command Palette & Tools->Hybrid Engine discrete editor plugin (preserves 100% default Godot look).
 class HybridUXEditorPlugin : public EditorPlugin {
@@ -43,6 +80,7 @@ private:
 	LineEdit *search_box = nullptr;
 	ItemList *results_list = nullptr;
 	Vector<String> all_commands;
+	Ref<HybridInspectorSamplePlugin> sample_inspector_plugin;
 
 	void _populate_list(const String &p_filter) {
 		if (!results_list) {
@@ -150,6 +188,20 @@ private:
 		dlg->popup_centered();
 	}
 
+	void _notification(int p_what) {
+		if (p_what == NOTIFICATION_ENTER_TREE) {
+			if (sample_inspector_plugin.is_null()) {
+				sample_inspector_plugin.instantiate();
+				add_inspector_plugin(sample_inspector_plugin);
+			}
+		} else if (p_what == NOTIFICATION_EXIT_TREE) {
+			if (sample_inspector_plugin.is_valid()) {
+				remove_inspector_plugin(sample_inspector_plugin);
+				sample_inspector_plugin.unref();
+			}
+		}
+	}
+
 public:
 	virtual String get_plugin_name() const override { return "HybridUXTools"; }
 
@@ -165,7 +217,8 @@ public:
 		all_commands.push_back("Starter Kit: Add Third-Person Player + CameraRig3D");
 		all_commands.push_back("Starter Kit: Add Day/Night Sky & Weather");
 		all_commands.push_back("Starter Kit: Generate Main / Pause / Options Menu UI");
-		all_commands.push_back("Sample Scene: Water / Terrain / Toon / Combat / Dialogue / Audio");
+		all_commands.push_back("Sample Scene: Water / Sky / Terrain / Toon / Combat / Dialogue / AI / Audio");
+		all_commands.push_back("Shader Cookbook: Insert Lava / Glass / Portal / Snow / Shield / Ground Fog");
 		all_commands.push_back("Hot-Reload Tracked HybridDataTables");
 
 		add_tool_menu_item("Hybrid Engine: Play Here (From 3D Camera)", callable_mp(this, &HybridUXEditorPlugin::_play_here_from_camera));
@@ -210,6 +263,10 @@ void initialize_hybrid_ux_module(ModuleInitializationLevel p_level) {
 		GDREGISTER_CLASS(HybridPackageIO);
 		GDREGISTER_CLASS(HybridTranslationSync);
 		GDREGISTER_CLASS(HybridPromoCapture);
+		GDREGISTER_CLASS(HybridSampleLauncher);
+		GDREGISTER_CLASS(HybridCookbookRecipes);
+		GDREGISTER_CLASS(HybridGPUBudgetGuide);
+		GDREGISTER_CLASS(HybridShaderCookbook);
 #ifndef _3D_DISABLED
 		GDREGISTER_CLASS(HybridScatterTool);
 		GDREGISTER_CLASS(HybridFreeCam);

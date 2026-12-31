@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridFroxelFogController" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Frustum volumetric fog (froxel) controller capping local light injection under strict RX 580 GPU budgets.
+	</brief_description>
+	<description>
+		[HybridFroxelFogController] integrates local lights managed by [HybridLightLODManager] with Godot's Forward+ frustum volumetric fog, dynamically allocating volumetric fog scattering energy only to the closest important lights within budget.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="apply_to_environment" qualifiers="const">
+			<return type="void" />
+			<param index="0" name="environment" type="Environment" />
+			<description>
+				Configures volumetric fog density, length, anisotropy, and temporal reprojection on [param environment].
+			</description>
+		</method>
+		<method name="clear_local_lights">
+			<return type="void" />
+			<description>
+				Clears all tracked local lights.
+			</description>
+		</method>
+		<method name="collect_local_lights">
+			<return type="int" />
+			<param index="0" name="root" type="Node" />
+			<description>
+				Recursively registers all non-directional [Light3D] descendants under [param root].
+			</description>
+		</method>
+		<method name="get_stats" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				Returns active froxel light count, estimated GPU cost, and budget status.
+			</description>
+		</method>
+		<method name="register_local_light">
+			<return type="void" />
+			<param index="0" name="light" type="Light3D" />
+			<description>
+				Registers a local [Light3D] for prioritized volumetric fog scattering.
+			</description>
+		</method>
+		<method name="update_froxel_lights">
+			<return type="Dictionary" />
+			<param index="0" name="camera_pos" type="Vector3" />
+			<description>
+				Prioritizes tracked lights by distance to [param camera_pos], capping active froxel scatter lights to [member max_volumetric_lights].
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="anisotropy" type="float" setter="set_anisotropy" getter="get_anisotropy" default="0.45">
+			Forward scattering phase anisotropy of the volumetric fog.
+		</member>
+		<member name="base_fog_density" type="float" setter="set_base_fog_density" getter="get_base_fog_density" default="0.015">
+			Base density applied to [Environment] volumetric fog.
+		</member>
+		<member name="enabled" type="bool" setter="set_enabled" getter="is_enabled" default="true">
+			Enables or disables froxel fog light control.
+		</member>
+		<member name="froxel_far_clip" type="float" setter="set_froxel_far_clip" getter="get_froxel_far_clip" default="96.0">
+			Maximum frustum distance for local volumetric fog scattering in meters.
+		</member>
+		<member name="gpu_budget_ms" type="float" setter="set_gpu_budget_ms" getter="get_gpu_budget_ms" default="1.1">
+			Target GPU pass budget in milliseconds for RX 580 verification.
+		</member>
+		<member name="light_lod_manager_path" type="NodePath" setter="set_light_lod_manager_path" getter="get_light_lod_manager_path" default="NodePath(&quot;&quot;)">
+			Optional path to a [HybridLightLODManager] whose local lights are automatically integrated.
+		</member>
+		<member name="light_scattering_energy" type="float" setter="set_light_scattering_energy" getter="get_light_scattering_energy" default="1.0">
+			Volumetric scattering energy assigned to prioritized local lights.
+		</member>
+		<member name="max_volumetric_lights" type="int" setter="set_max_volumetric_lights" getter="get_max_volumetric_lights" default="8">
+			Maximum number of simultaneous local lights injecting into the froxel volume.
+		</member>
+		<member name="temporal_reprojection" type="bool" setter="set_temporal_reprojection" getter="is_temporal_reprojection" default="true">
+			Enables temporal reprojection to keep froxel fog smooth at low cost.
+		</member>
+		<member name="world_environment_path" type="NodePath" setter="set_world_environment_path" getter="get_world_environment_path" default="NodePath(&quot;&quot;)">
+			Optional path to [WorldEnvironment] configured automatically on enter tree.
+		</member>
+	</members>
+</class>

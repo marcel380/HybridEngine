@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridGPUBudgetGuide" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Calibrated frame time, VRAM, and draw-call target budgets for RX 580 8GB, Steam Deck 800p, and RTX 3060+.
+	</brief_description>
+	<description>
+		[HybridGPUBudgetGuide] provides hardware-calibrated performance targets integrated with [HybridDoctor] and [HybridProfilerOverlay] to validate whether a scene meets real-world GPU budgets.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="detect_recommended_profile" qualifiers="static">
+			<return type="String" />
+			<description>
+				Inspects the active GPU adapter name and returns the closest reference budget profile.
+			</description>
+		</method>
+		<method name="evaluate_frame_against_profile" qualifiers="static">
+			<return type="Dictionary" />
+			<param index="0" name="profile_name" type="String" />
+			<param index="1" name="measured_metrics" type="Dictionary" />
+			<description>
+				Compares measured frame time, VRAM, draw calls, and per-subsystem timings against [param profile_name] and reports any violations.
+			</description>
+		</method>
+		<method name="get_profile" qualifiers="static">
+			<return type="Dictionary" />
+			<param index="0" name="profile_name" type="String" />
+			<description>
+				Returns target resolution, FPS, VRAM cap, draw call ceiling, and per-subsystem millisecond budgets for [param profile_name].
+			</description>
+		</method>
+		<method name="get_profile_names" qualifiers="static">
+			<return type="PackedStringArray" />
+			<description>
+				Returns all built-in GPU budget profile names ([code]RX_580_8GB, STEAM_DECK_800P, RTX_3060_PLUS[/code]).
+			</description>
+		</method>
+	</methods>
+</class>

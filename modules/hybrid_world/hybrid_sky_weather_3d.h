@@ -11,6 +11,7 @@
 
 #include "scene/3d/node_3d.h"
 #include "scene/resources/environment.h"
+#include "scene/resources/image_texture.h"
 #include "scene/resources/material.h"
 #include "scene/resources/shader.h"
 #include "scene/resources/sky.h"
@@ -55,6 +56,25 @@ private:
 	bool volumetric_clouds_enabled = true;
 	bool cloud_temporal_reprojection = true;
 	bool cloud_shadows_enabled = true;
+
+	// T021 + T022: Hillaire 2020 Physical Atmosphere LUTs & High-Altitude Cirrus + Projected Cloud Shadows.
+	bool hillaire_atmosphere_enabled = true;
+	float rayleigh_scale = 1.0f;
+	float mie_scale = 1.0f;
+	float ozone_scale = 1.0f;
+	float cirrus_coverage = 0.28f;
+	float cirrus_altitude = 8500.0f;
+	float cloud_shadow_scale = 0.00042f;
+	bool luts_dirty = true;
+	double last_atmosphere_update_ms = 0.0;
+	double last_lut_bake_ms = 0.0;
+	uint32_t cloud_shadow_frame_div = 0;
+
+	Ref<ImageTexture> transmittance_lut;
+	Ref<ImageTexture> multiscatter_lut;
+	Ref<Image> cloud_shadow_image;
+	Ref<ImageTexture> cloud_shadow_texture;
+	NodePath weather_occlusion_path;
 
 	float rain_intensity = 0.0f;
 	float snow_intensity = 0.0f;
@@ -102,6 +122,8 @@ private:
 	static WeatherProfile _get_profile_for_weather(WeatherState p_state);
 	void _ensure_internal_nodes();
 	void _ensure_global_shader_params();
+	void _rebuild_hillaire_luts();
+	void _update_cloud_shadow_texture();
 	void _apply_profile_immediate(const WeatherProfile &p_p);
 	void _update_atmosphere(double p_delta);
 	void _sync_global_shader_params();
@@ -160,6 +182,35 @@ public:
 
 	void set_auto_sync_scene_world(bool p_sync);
 	bool is_auto_sync_scene_world() const { return auto_sync_scene_world; }
+
+	// T021 + T022: Physical Hillaire 2020 Atmosphere LUTs & Multilayer Cloud Shadows API.
+	void set_hillaire_atmosphere_enabled(bool p_enabled);
+	bool is_hillaire_atmosphere_enabled() const { return hillaire_atmosphere_enabled; }
+
+	void set_rayleigh_scale(float p_scale);
+	float get_rayleigh_scale() const { return rayleigh_scale; }
+
+	void set_mie_scale(float p_scale);
+	float get_mie_scale() const { return mie_scale; }
+
+	void set_ozone_scale(float p_scale);
+	float get_ozone_scale() const { return ozone_scale; }
+
+	void set_cirrus_coverage(float p_coverage);
+	float get_cirrus_coverage() const { return cirrus_coverage; }
+
+	void set_cirrus_altitude(float p_altitude);
+	float get_cirrus_altitude() const { return cirrus_altitude; }
+
+	void set_weather_occlusion_path(const NodePath &p_path);
+	NodePath get_weather_occlusion_path() const { return weather_occlusion_path; }
+
+	Ref<ImageTexture> get_transmittance_lut() const { return transmittance_lut; }
+	Ref<ImageTexture> get_multiscatter_lut() const { return multiscatter_lut; }
+	Ref<ImageTexture> get_cloud_shadow_texture() const { return cloud_shadow_texture; }
+	Color evaluate_aerial_perspective(float p_distance_m, float p_sun_elevation) const;
+	Dictionary get_atmosphere_stats() const;
+	void rebuild_atmosphere_luts();
 
 	Vector3 get_sun_direction() const;
 	Vector3 get_moon_direction() const;

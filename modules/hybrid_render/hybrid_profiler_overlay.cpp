@@ -104,13 +104,18 @@ void HybridProfilerOverlay::_refresh_metrics_text() {
 		}
 		if (bg_panel) {
 			bg_panel->set_color(any_over_budget ? Color(0.24f, 0.05f, 0.05f, 0.88f) : Color(0.04f, 0.06f, 0.09f, 0.82f));
+			bg_panel->set_size(any_over_budget ? Vector2(560, 214) : Vector2(540, 174));
 		}
+		if (stats_label) {
+			stats_label->set_size(any_over_budget ? Vector2(536, 198) : Vector2(516, 158));
+		}
+		String diag_line = any_over_budget ? ("\n" + get_human_diagnosis_text()) : String();
 
 		String txt = vformat(
-				"HYBRID 4.0 PROFILER | %s\nFPS: %.1f  (1%% Low: %.1f)  Frame: %.2f ms\nDraw Calls: %d  |  Primitives: %d\nVRAM: %.1f MB (Tex: %.1f MB)  |  RAM Free: %.0f MB\nFrame Graph: [%s]%s",
+				"HYBRID 4.0 PROFILER | %s\nFPS: %.1f  (1%% Low: %.1f)  Frame: %.2f ms\nDraw Calls: %d  |  Primitives: %d\nVRAM: %.1f MB (Tex: %.1f MB)  |  RAM Free: %.0f MB\nFrame Graph: [%s]%s%s",
 				gpu, current_fps, one_percent_low_fps, avg_frame_ms,
 				int64_t(last_draw_calls), int64_t(last_primitives),
-				last_vram_mb, last_tex_mb, last_ram_free_mb, spark, budget_line);
+				last_vram_mb, last_tex_mb, last_ram_free_mb, spark, budget_line, diag_line);
 		stats_label->set_text(txt);
 	}
 }
@@ -162,12 +167,95 @@ Dictionary HybridProfilerOverlay::get_metrics() const {
 	return d;
 }
 
+Dictionary HybridProfilerOverlay::explain_bottleneck() const {
+	Dictionary out;
+	String dominant = "render";
+	double dominant_ms = avg_frame_ms;
+	double dominant_budget = 16.6;
+	double max_ratio = 0.0;
+	bool over_budget = false;
+
+	if (Engine::get_singleton() && Engine::get_singleton()->has_singleton("HybridBudgetTracker")) {
+		if (Object *tracker = Engine::get_singleton()->get_singleton_object("HybridBudgetTracker")) {
+			Dictionary report = tracker->call(SNAME("get_report"));
+			Dictionary subs = report.has("subsystems") ? Dictionary(report["subsystems"]) : report;
+			Array keys = subs.keys();
+			for (int i = 0; i < keys.size(); i++) {
+				if (subs[keys[i]].get_type() != Variant::DICTIONARY) {
+					continue;
+				}
+				String sub = String(keys[i]);
+				Dictionary row = subs[keys[i]];
+				double cur_ms = double(row.get("last_ms", 0.0));
+				double bud_ms = MAX(0.05, double(row.get("budget_ms", 16.6)));
+				double ratio = cur_ms / bud_ms;
+				if (ratio > max_ratio) {
+					max_ratio = ratio;
+					dominant = sub;
+					dominant_ms = cur_ms;
+					dominant_budget = bud_ms;
+					over_budget = cur_ms > bud_ms;
+				}
+			}
+		}
+	}
+
+	PackedStringArray actions;
+	if (dominant == "render") {
+		actions.push_back("Enable HybridDRSController with FSR 2.2 Quality or lower shadow distance in HybridLightLODManager.");
+		actions.push_back("Verify MSAA 4x is not combined with SDFGI and check HybridGPUCuller visibility filtering.");
+	} else if (dominant == "water") {
+		actions.push_back("Lower HybridWater3D mesh_subdivisions to 64-96 or disable Ocean FFT on small inland lakes.");
+		actions.push_back("Reduce reflection_steps in HybridReflectionBlender and keep foam disabled on calm rivers.");
+	} else if (dominant == "world") {
+		actions.push_back("Enable HybridHLODBuilder + HybridOctahedralImpostor on distant chunks and raise HybridFoliage3D cull distance.");
+		actions.push_back("Bake static terrain chunks with Zstd compression via HybridWorldBaker.");
+	} else if (dominant == "physics") {
+		actions.push_back("Use HybridSmartCollisionAssistant to replace complex trimeshes with box/capsule/convex shapes.");
+		actions.push_back("Reduce active RigidBody3D sleep thresholds or throttle distant AI physics via HybridTickScheduler.");
+	} else if (dominant == "ai") {
+		actions.push_back("Stagger distant NPC perception ticks with HybridTickScheduler and move crowd animation to HybridCrowdSkinning.");
+		actions.push_back("Cap active pathfinding queries per frame in HybridNavStreamer3D.");
+	} else if (dominant == "audio") {
+		actions.push_back("Lower max simultaneous voices and audio raycast update rate in HybridAmbientSoundscape.");
+		actions.push_back("Stream long ambient tracks from disk instead of keeping uncompressed WAV buffers resident.");
+	} else {
+		actions.push_back("Inspect subsystem timings in HybridBudgetTracker and reduce per-frame work in the top pass.");
+	}
+
+	String severity = over_budget ? ((max_ratio >= 1.5) ? "CRITICAL" : "WARNING") : "OK";
+	String human_text;
+	if (over_budget) {
+		human_text = vformat("Bottleneck: '%s' takes %.2f ms (budget %.2f ms, %.0f%%). Tip: %s",
+				dominant, dominant_ms, dominant_budget, max_ratio * 100.0, actions[0]);
+	} else {
+		human_text = vformat("Frame healthy (%.2f ms avg). Top pass: '%s' (%.2f / %.2f ms).",
+				avg_frame_ms, dominant, dominant_ms, dominant_budget);
+	}
+
+	out["dominant_subsystem"] = dominant;
+	out["dominant_ms"] = dominant_ms;
+	out["budget_ms"] = dominant_budget;
+	out["ratio"] = max_ratio;
+	out["severity"] = severity;
+	out["over_budget"] = over_budget;
+	out["diagnosis_human"] = human_text;
+	out["recommended_actions"] = actions;
+	return out;
+}
+
+String HybridProfilerOverlay::get_human_diagnosis_text() const {
+	return String(explain_bottleneck().get("diagnosis_human", String()));
+}
+
 void HybridProfilerOverlay::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_overlay_visible", "visible"), &HybridProfilerOverlay::set_overlay_visible);
 	ClassDB::bind_method(D_METHOD("is_overlay_visible"), &HybridProfilerOverlay::is_overlay_visible);
 	ClassDB::bind_method(D_METHOD("toggle"), &HybridProfilerOverlay::toggle);
 	ClassDB::bind_method(D_METHOD("record_frame_time_ms", "ms"), &HybridProfilerOverlay::record_frame_time_ms);
 	ClassDB::bind_method(D_METHOD("get_metrics"), &HybridProfilerOverlay::get_metrics);
+	ClassDB::bind_method(D_METHOD("explain_bottleneck"), &HybridProfilerOverlay::explain_bottleneck);
+	ClassDB::bind_method(D_METHOD("get_human_diagnosis_text"), &HybridProfilerOverlay::get_human_diagnosis_text);
 
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "overlay_visible"), "set_overlay_visible", "is_overlay_visible");
 }

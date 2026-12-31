@@ -52,6 +52,9 @@ public:
 
 	void record_frame_time_ms(float p_ms);
 	Dictionary get_metrics() const;
+	// P083: Human-language bottleneck explainer with 1-2 actionable tips.
+	Dictionary explain_bottleneck() const;
+	String get_human_diagnosis_text() const;
 
 	HybridProfilerOverlay();
 };

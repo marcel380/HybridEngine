@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridSoftwareDDGI" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Software Dynamic Diffuse Global Illumination (DDGI) probe volume with Chebyshev visibility (zero HW-RT required).
+	</brief_description>
+	<description>
+		[HybridSoftwareDDGI] maintains a 3D grid of diffuse irradiance probes with Chebyshev visibility moments to prevent light leaking through walls. Probes update in staggered batches reacting to time of day and weather from [HybridSkyWeather3D], running natively on GPUs without hardware raytracing such as AMD Radeon RX 580.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="get_irradiance_atlas" qualifiers="const">
+			<return type="ImageTexture" />
+			<description>
+				Returns the RGBAF probe irradiance atlas texture.
+			</description>
+		</method>
+		<method name="get_stats" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				Returns probe grid dimensions, last step duration in ms, and confirms [code]hardware_rt_used = false[/code].
+			</description>
+		</method>
+		<method name="get_visibility_atlas" qualifiers="const">
+			<return type="ImageTexture" />
+			<description>
+				Returns the RGBAF Chebyshev visibility moments atlas ([code]mean_dist, mean_dist_sq, sky_visibility[/code]).
+			</description>
+		</method>
+		<method name="rebuild_all_probes">
+			<return type="void" />
+			<description>
+				Resets temporal hysteresis and evaluates every probe in the volume immediately.
+			</description>
+		</method>
+		<method name="sample_irradiance" qualifiers="const">
+			<return type="Color" />
+			<param index="0" name="world_pos" type="Vector3" />
+			<param index="1" name="normal" type="Vector3" default="Vector3(0, 1, 0)" />
+			<description>
+				Samples Chebyshev-weighted trilinear diffuse irradiance at [param world_pos] facing [param normal].
+			</description>
+		</method>
+		<method name="set_sky_lighting">
+			<return type="void" />
+			<param index="0" name="sun_dir" type="Vector3" />
+			<param index="1" name="sun_color" type="Color" />
+			<param index="2" name="sky_color" type="Color" />
+			<param index="3" name="energy" type="float" default="1.0" />
+			<description>
+				Manually supplies sky and sun lighting when not linked to [HybridSkyWeather3D].
+			</description>
+		</method>
+		<method name="step_update">
+			<return type="void" />
+			<param index="0" name="max_probes" type="int" default="-1" />
+			<description>
+				Updates a staggered slice of probes and refreshes the GPU atlas textures.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="bounce_intensity" type="float" setter="set_bounce_intensity" getter="get_bounce_intensity" default="0.72">
+			Multiplier applied to single-bounce diffuse reflections off hit geometry.
+		</member>
+		<member name="enabled" type="bool" setter="set_enabled" getter="is_enabled" default="true">
+			Enables or disables staggered DDGI probe updates.
+		</member>
+		<member name="hysteresis" type="float" setter="set_hysteresis" getter="get_hysteresis" default="0.85">
+			Temporal blending factor smoothing probe irradiance changes across frames.
+		</member>
+		<member name="max_ray_distance" type="float" setter="set_max_ray_distance" getter="get_max_ray_distance" default="24.0">
+			Maximum probe ray travel distance in meters.
+		</member>
+		<member name="probe_counts" type="Vector3i" setter="set_probe_counts" getter="get_probe_counts" default="Vector3i(8, 4, 8)">
+			Number of probes along X, Y, and Z axes.
+		</member>
+		<member name="probes_per_frame" type="int" setter="set_probes_per_frame" getter="get_probes_per_frame" default="32">
+			Number of probes updated per frame during staggered updates.
+		</member>
+		<member name="rays_per_probe" type="int" setter="set_rays_per_probe" getter="get_rays_per_probe" default="16">
+			Fibonacci sphere ray count traced per probe update.
+		</member>
+		<member name="sky_weather_path" type="NodePath" setter="set_sky_weather_path" getter="get_sky_weather_path" default="NodePath(&quot;&quot;)">
+			Optional path to a [HybridSkyWeather3D] node for automatic time-of-day and weather reactivity.
+		</member>
+		<member name="volume_size" type="Vector3" setter="set_volume_size" getter="get_volume_size" default="Vector3(64, 16, 64)">
+			World-space extents of the probe volume in meters.
+		</member>
+	</members>
+</class>

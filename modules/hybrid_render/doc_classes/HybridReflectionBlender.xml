@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridReflectionBlender" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Hybrid reflection coordinator blending SSR, ReflectionProbes, and optional planar reflections without screen-edge artifacts.
+	</brief_description>
+	<description>
+		[HybridReflectionBlender] configures safe Screen-Space Reflections and smoothly transitions near screen borders and high roughness surfaces into [ReflectionProbe]s, planar water/mirror reflections, or sky fallback.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="apply_to_environment" qualifiers="const">
+			<return type="void" />
+			<param index="0" name="environment" type="Environment" />
+			<description>
+				Applies calibrated SSR step count and fade margins to [param environment].
+			</description>
+		</method>
+		<method name="clear_probes">
+			<return type="void" />
+			<description>
+				Clears registered fallback [ReflectionProbe] nodes.
+			</description>
+		</method>
+		<method name="evaluate_blend_weights" qualifiers="const">
+			<return type="Dictionary" />
+			<param index="0" name="screen_uv" type="Vector2" />
+			<param index="1" name="roughness" type="float" />
+			<param index="2" name="world_pos" type="Vector3" />
+			<description>
+				Computes normalized weights ([code]ssr_weight, planar_weight, probe_weight, sky_weight[/code]) ensuring zero hard cutoff at screen edges.
+			</description>
+		</method>
+		<method name="get_blend_shader_snippet" qualifiers="static">
+			<return type="String" />
+			<description>
+				Returns a reusable GLSL function for smooth SSR-to-probe/planar reflection blending.
+			</description>
+		</method>
+		<method name="get_stats" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				Returns current reflection configuration and registered probe count.
+			</description>
+		</method>
+		<method name="register_probe">
+			<return type="void" />
+			<param index="0" name="probe" type="ReflectionProbe" />
+			<description>
+				Registers a [ReflectionProbe] for smooth local fallback blending.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="edge_fade_margin" type="float" setter="set_edge_fade_margin" getter="get_edge_fade_margin" default="0.18">
+			Screen-border UV fade margin used to transition out of SSR smoothly.
+		</member>
+		<member name="enabled" type="bool" setter="set_enabled" getter="is_enabled" default="true">
+			Enables or disables hybrid reflection blending.
+		</member>
+		<member name="planar_plane_y" type="float" setter="set_planar_plane_y" getter="get_planar_plane_y" default="0.0">
+			World Y elevation of the planar reflection plane (e.g. water surface).
+		</member>
+		<member name="planar_reflection_enabled" type="bool" setter="set_planar_reflection_enabled" getter="is_planar_reflection_enabled" default="false">
+			Enables optional planar reflection weighting near [member planar_plane_y].
+		</member>
+		<member name="ssr_enabled" type="bool" setter="set_ssr_enabled" getter="is_ssr_enabled" default="true">
+			Enables Screen-Space Reflections on low-roughness surfaces.
+		</member>
+		<member name="ssr_max_roughness" type="float" setter="set_ssr_max_roughness" getter="get_ssr_max_roughness" default="0.45">
+			Roughness threshold above which reflections fall back completely to probes/sky.
+		</member>
+		<member name="ssr_max_steps" type="int" setter="set_ssr_max_steps" getter="get_ssr_max_steps" default="48">
+			Maximum SSR march steps calibrated for RX 580 performance.
+		</member>
+		<member name="world_environment_path" type="NodePath" setter="set_world_environment_path" getter="get_world_environment_path" default="NodePath(&quot;&quot;)">
+			Optional [WorldEnvironment] path automatically configured on enter tree.
+		</member>
+	</members>
+</class>

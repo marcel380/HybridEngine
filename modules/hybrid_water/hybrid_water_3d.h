@@ -10,10 +10,14 @@
 #ifndef _3D_DISABLED
 
 #include "core/templates/hash_map.h"
+#include "core/templates/vector.h"
+#include "core/variant/dictionary.h"
 #include "core/variant/typed_array.h"
+#include "hybrid_shore_sdf.h"
 #include "scene/3d/node_3d.h"
 #include "scene/resources/3d/box_shape_3d.h"
 #include "scene/resources/3d/primitive_meshes.h"
+#include "scene/resources/image_texture.h"
 #include "scene/resources/material.h"
 #include "scene/resources/shader.h"
 
@@ -35,6 +39,11 @@ public:
 		PRESET_BREEZY_COAST = 1,
 		PRESET_STORMY_OCEAN = 2,
 		PRESET_TROPICAL_LAGOON = 3,
+	};
+
+	enum WaterMode {
+		WATER_MODE_CALM_LAKE_RIVER = 0,
+		WATER_MODE_OCEAN_FFT = 1,
 	};
 
 private:
@@ -103,7 +112,30 @@ private:
 	bool underwater_effect_enabled = true;
 	float underwater_fog_density = 0.11f;
 	Color underwater_tint = Color(0.03f, 0.24f, 0.30f, 1.0f);
+	float underwater_caustics_strength = 0.55f;
+	float underwater_god_rays_strength = 0.48f;
+	Vector3 sun_direction = Vector3(0.35f, 0.78f, -0.52f);
 	bool camera_underwater = false;
+
+	// HybridWater3D v3: Ocean FFT / JONSWAP Spectrum & Shore SDF (T025 + T026)
+	static constexpr int FFT_N = 64;
+	WaterMode water_mode = WATER_MODE_CALM_LAKE_RIVER;
+	float ocean_fetch_km = 80.0f;
+	float ocean_patch_size = 96.0f;
+	float ocean_peak_enhancement = 3.3f;
+	float ocean_foam_jacobian_threshold = 0.38f;
+	float ocean_foam_strength = 0.85f;
+	float shore_wave_damping_distance = 18.0f;
+	float shore_breaker_strength = 0.55f;
+	Ref<HybridShoreSDF> shore_sdf;
+
+	bool ocean_spectrum_dirty = true;
+	double last_fft_step_ms = 0.0;
+	Vector<Vector2> fft_h0; // Complex initial JONSWAP spectrum amplitudes (FFT_N * FFT_N).
+	Vector<float> fft_omega; // Dispersion frequencies sqrt(g * |k|).
+	Vector<Vector4> ocean_disp_cpu; // (dx, dy, dz, jacobian_foam) per grid cell.
+	Ref<Image> ocean_disp_image;
+	Ref<ImageTexture> ocean_disp_texture;
 
 	// Interactive surface deformation (ripples / wakes)
 	bool interactive_ripples_enabled = true;
@@ -137,6 +169,9 @@ private:
 	void _sync_shader_parameters();
 	void _upload_ripples_to_shader();
 	void _update_underwater_overlay();
+	void _build_jonswap_spectrum();
+	void _step_ocean_fft(double p_time);
+	Vector4 _sample_ocean_disp_cpu(const Vector2 &p_world_xz) const;
 	void _on_area_body_entered(Node3D *p_body);
 	void _on_area_body_exited(Node3D *p_body);
 	void _step_water_interactions(double p_delta);
@@ -233,7 +268,49 @@ public:
 	void set_underwater_tint(const Color &p_tint);
 	Color get_underwater_tint() const { return underwater_tint; }
 
+	void set_underwater_caustics_strength(float p_strength);
+	float get_underwater_caustics_strength() const { return underwater_caustics_strength; }
+
+	void set_underwater_god_rays_strength(float p_strength);
+	float get_underwater_god_rays_strength() const { return underwater_god_rays_strength; }
+
+	void set_sun_direction(const Vector3 &p_dir);
+	Vector3 get_sun_direction() const { return sun_direction; }
+
 	bool is_camera_underwater() const { return camera_underwater; }
+	void force_update_underwater_state();
+
+	// HybridWater3D v3: Ocean FFT / JONSWAP & Shore SDF (T025 + T026)
+	void set_water_mode(WaterMode p_mode);
+	WaterMode get_water_mode() const { return water_mode; }
+
+	void set_ocean_fetch_km(float p_fetch_km);
+	float get_ocean_fetch_km() const { return ocean_fetch_km; }
+
+	void set_ocean_patch_size(float p_size);
+	float get_ocean_patch_size() const { return ocean_patch_size; }
+
+	void set_ocean_peak_enhancement(float p_gamma);
+	float get_ocean_peak_enhancement() const { return ocean_peak_enhancement; }
+
+	void set_ocean_foam_jacobian_threshold(float p_threshold);
+	float get_ocean_foam_jacobian_threshold() const { return ocean_foam_jacobian_threshold; }
+
+	void set_ocean_foam_strength(float p_strength);
+	float get_ocean_foam_strength() const { return ocean_foam_strength; }
+
+	void set_shore_sdf(const Ref<HybridShoreSDF> &p_sdf);
+	Ref<HybridShoreSDF> get_shore_sdf() const { return shore_sdf; }
+
+	void set_shore_wave_damping_distance(float p_dist);
+	float get_shore_wave_damping_distance() const { return shore_wave_damping_distance; }
+
+	void set_shore_breaker_strength(float p_strength);
+	float get_shore_breaker_strength() const { return shore_breaker_strength; }
+
+	Ref<ImageTexture> get_ocean_displacement_texture() const { return ocean_disp_texture; }
+	void step_ocean_fft_now(double p_time = -1.0);
+	Dictionary get_ocean_fft_stats() const;
 
 	// Interactive Deformation
 	void set_interactive_ripples_enabled(bool p_enabled);
@@ -293,5 +370,6 @@ public:
 };
 
 VARIANT_ENUM_CAST(HybridWater3D::WeatherPreset);
+VARIANT_ENUM_CAST(HybridWater3D::WaterMode);
 
 #endif // _3D_DISABLED
