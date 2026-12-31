@@ -8,8 +8,10 @@
 #include "register_types.h"
 
 #include "hybrid_art_tools.h"
+#include "hybrid_devex_tools.h"
 #include "hybrid_level_tools.h"
 #include "hybrid_playtest_tools.h"
+#include "hybrid_project_tools.h"
 #include "hybrid_stability_bench.h"
 #include "hybrid_wizard_doctor.h"
 #include "hybrid_world_tools.h"
@@ -48,6 +50,13 @@ private:
 		}
 		results_list->clear();
 		String f = p_filter.strip_edges().to_lower();
+		// P019: Prioritize recent commands at the top of Ctrl+K palette.
+		PackedStringArray recents = HybridEditorProductivity::get_recent_commands();
+		for (int i = 0; i < recents.size(); i++) {
+			if (f.is_empty() || recents[i].to_lower().contains(f)) {
+				results_list->add_item("[Recent] " + recents[i]);
+			}
+		}
 		for (int i = 0; i < all_commands.size(); i++) {
 			if (f.is_empty() || all_commands[i].to_lower().contains(f)) {
 				results_list->add_item(all_commands[i]);
@@ -93,7 +102,8 @@ private:
 		if (!results_list || p_index < 0 || p_index >= results_list->get_item_count()) {
 			return;
 		}
-		String label = results_list->get_item_text(p_index);
+		String label = results_list->get_item_text(p_index).trim_prefix("[Recent] ");
+		HybridEditorProductivity::push_recent_command(label);
 		if (palette_dialog) {
 			palette_dialog->hide();
 		}
@@ -193,6 +203,13 @@ void initialize_hybrid_ux_module(ModuleInitializationLevel p_level) {
 		GDREGISTER_CLASS(HybridViewportSplitCompare);
 		GDREGISTER_CLASS(HybridBakeAssistant);
 		GDREGISTER_CLASS(HybridPrefabLibrary);
+		GDREGISTER_CLASS(HybridNodePresetStore);
+		GDREGISTER_CLASS(HybridEditorProductivity);
+		GDREGISTER_CLASS(HybridProjectCleaner);
+		GDREGISTER_CLASS(HybridSimpleGit);
+		GDREGISTER_CLASS(HybridPackageIO);
+		GDREGISTER_CLASS(HybridTranslationSync);
+		GDREGISTER_CLASS(HybridPromoCapture);
 #ifndef _3D_DISABLED
 		GDREGISTER_CLASS(HybridScatterTool);
 		GDREGISTER_CLASS(HybridFreeCam);

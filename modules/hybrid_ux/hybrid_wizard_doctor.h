@@ -79,6 +79,8 @@ public:
 	// P026: Visual VRAM Texture Auditor + 1-click .import optimizer (downscale_2k, force_bc7, enable_mipmaps).
 	static Array audit_textures_vram(const String &p_project_dir);
 	static Dictionary optimize_texture_import(const String &p_texture_path, const String &p_action);
+	// P065: Automated Pre-Release Checklist (icon, resolution, debug flags, broken links).
+	static Dictionary audit_pre_release(const String &p_project_dir);
 
 	HybridDoctor() = default;
 };

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridSettlementStamp" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Settlement and POI stamp flattening a smooth terrace, linking to the nearest road, and registering fast-travel pins.
+	</brief_description>
+	<description>
+		Places villages, cities, ruins, or boss zones inside [HybridWorldBlueprint] with automatic road linkage, terrace flattening, fast-travel pin metadata, and crowd/spawner volume descriptors.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

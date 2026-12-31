@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridTranslationSync" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Unified UTF-8 CSV translation exporter and importer consolidating UI, dialogue, and quest strings.
+	</brief_description>
+	<description>
+		Scans project scenes, scripts, and JSON tables to export a single clean UTF-8 CSV localization sheet and re-imports translated rows cleanly.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

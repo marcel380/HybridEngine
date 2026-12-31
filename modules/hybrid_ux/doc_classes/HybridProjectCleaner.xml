@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridProjectCleaner" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Non-destructive project cleaner, broken res:// link validator, and disk usage analyzer.
+	</brief_description>
+	<description>
+		Detects unreferenced orphan assets and SHA-256 duplicates, moves files safely into .hybrid_trash/ with restore support, checks broken resource paths, and breaks down disk weight by asset category.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

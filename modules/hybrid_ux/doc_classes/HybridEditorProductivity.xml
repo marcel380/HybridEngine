@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridEditorProductivity" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Editor productivity utilities for 1-click node conversion, global usage search, safe rename, resource diff, batch edit, templates, and favorites.
+	</brief_description>
+	<description>
+		Provides frictionless inspector and project authoring tools (P011-P020) integrated with Hybrid Engine's native Ctrl+K palette.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

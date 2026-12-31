@@ -13,6 +13,8 @@
 #include "core/object/object.h"
 #include "core/variant/dictionary.h"
 
+class Node3D;
+
 // HybridWorldStudio Phase 1 MVP: Parallel incremental chunk baker over WorkerThreadPool.
 class HybridWorldBaker : public Object {
 	GDCLASS(HybridWorldBaker, Object);
@@ -47,6 +49,18 @@ public:
 			const Ref<HybridWorldRuleSet> &p_ruleset,
 			const String &p_output_dir = "user://hybrid_world_baked",
 			int p_samples_per_chunk = 17);
+
+	float sample_world_height(
+			const Ref<HybridWorldBlueprint> &p_blueprint,
+			const Ref<HybridWorldRuleSet> &p_ruleset,
+			double p_wx,
+			double p_wz) const;
+
+	Node3D *build_world_preview_scene(
+			const Ref<HybridWorldBlueprint> &p_blueprint,
+			const Ref<HybridWorldRuleSet> &p_ruleset,
+			const Vector2 &p_region_center_xz = Vector2(),
+			float p_region_size = 128.0f) const;
 
 	HybridWorldBaker();
 	~HybridWorldBaker();

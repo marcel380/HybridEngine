@@ -10,6 +10,7 @@
 #include "hybrid_world_baker.h"
 #include "hybrid_world_blueprint.h"
 #include "hybrid_world_ruleset.h"
+#include "hybrid_world_stamps.h"
 
 #include "core/config/engine.h"
 #include "core/object/callable_mp.h"
@@ -149,6 +150,10 @@ static HybridWorldBaker *hybrid_world_baker_singleton = nullptr;
 
 void initialize_hybrid_world_studio_module(ModuleInitializationLevel p_level) {
 	if (p_level == MODULE_INITIALIZATION_LEVEL_SCENE) {
+		GDREGISTER_CLASS(HybridTerrainStamp);
+		GDREGISTER_CLASS(HybridSettlementStamp);
+		GDREGISTER_CLASS(HybridWorldManualDelta);
+		GDREGISTER_CLASS(HybridChunkLockManager);
 		GDREGISTER_CLASS(HybridWorldBlueprint);
 		GDREGISTER_CLASS(HybridWorldRuleSet);
 		GDREGISTER_CLASS(HybridWorldBaker);

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridSimpleGit" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Simple Git wrapper for status inspection, snapshot commits, single-file revert, and automatic CHANGELOG_AUTO.md generation.
+	</brief_description>
+	<description>
+		Wraps common Git operations and generates readable Markdown changelogs from recent commits without leaving the editor.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

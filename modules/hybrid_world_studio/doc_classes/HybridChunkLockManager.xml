@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridChunkLockManager" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Lightweight team chunk reservation manager backed by .hybrid_chunk_locks.json.
+	</brief_description>
+	<description>
+		Tracks chunk locks by developer name for safe small-team co-editing of massive [HybridWorldBlueprint] maps.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

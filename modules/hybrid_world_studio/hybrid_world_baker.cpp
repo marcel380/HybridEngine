@@ -18,6 +18,14 @@
 #include "core/object/worker_thread_pool.h"
 #include "core/os/time.h"
 #include "core/templates/local_vector.h"
+#ifndef _3D_DISABLED
+#include "scene/3d/mesh_instance_3d.h"
+#include "scene/3d/node_3d.h"
+#include "scene/3d/path_3d.h"
+#include "scene/resources/3d/primitive_meshes.h"
+#include "scene/resources/curve.h"
+#include "scene/resources/material.h"
+#endif
 
 #include <cmath>
 #include <cstring>
@@ -94,13 +102,47 @@ void HybridWorldBaker::_bake_chunk_worker(void *p_userdata, uint32_t p_index) {
 		double wz = origin_z + (double(gz) / double(MAX(1, n - 1))) * chunk_m;
 		for (int gx = 0; gx < n; gx++) {
 			double wx = origin_x + (double(gx) / double(MAX(1, n - 1))) * chunk_m;
-			heights.write[gz * n + gx] = _eval_world_height(wx, wz, seed, rule);
+			float base_h = _eval_world_height(wx, wz, seed, rule);
+			heights.write[gz * n + gx] = bp->evaluate_composite_height(wx, wz, base_h);
 		}
 	}
 
-	// Deterministic foliage instance estimate for this chunk based on biome density & chunk area.
+	// Optional hydraulic/thermal relaxation inside chunk when erosion_enabled is active.
+	if (bp->is_erosion_enabled() && n >= 5) {
+		int iters = MIN(12, bp->get_erosion_iterations());
+		Vector<float> nxt = heights;
+		for (int it = 0; it < iters; it++) {
+			for (int gz = 1; gz < n - 1; gz++) {
+				for (int gx = 1; gx < n - 1; gx++) {
+					int idx = gz * n + gx;
+					float avg = 0.25f * (heights[idx - 1] + heights[idx + 1] + heights[idx - n] + heights[idx + n]);
+					float diff = heights[idx] - avg;
+					nxt.write[idx] = heights[idx] - diff * 0.12f;
+				}
+			}
+			heights = nxt;
+		}
+	}
+
+	// Deterministic foliage count excluding road corridors and manual deleted-foliage spots.
+	int foliage_valid = 0;
+	int grid_samples = 12;
+	double step = chunk_m / double(grid_samples);
+	for (int fz = 0; fz < grid_samples; fz++) {
+		for (int fx = 0; fx < grid_samples; fx++) {
+			Vector2 pt(real_t(origin_x + (double(fx) + 0.5) * step), real_t(origin_z + (double(fz) + 0.5) * step));
+			if (bp->is_point_on_road(pt, 1.5f)) {
+				continue;
+			}
+			if (const_cast<HybridWorldBlueprint *>(bp)->get_manual_delta()->is_foliage_deleted_at(pt)) {
+				continue;
+			}
+			foliage_valid++;
+		}
+	}
 	double area_100m2 = (chunk_m * chunk_m) / 100.0;
-	t.foliage_spawned = MAX(0, int(area_100m2 * double(rule.foliage_density)));
+	double valid_ratio = double(foliage_valid) / double(grid_samples * grid_samples);
+	t.foliage_spawned = MAX(0, int(area_100m2 * double(rule.foliage_density) * valid_ratio));
 
 	// Compress chunk binary payload (Zstd) and write to disk.
 	int64_t raw_bytes = int64_t(heights.size()) * sizeof(float);
@@ -246,11 +288,217 @@ Dictionary HybridWorldBaker::bake_dirty_chunks(
 	out["compressed_bytes_written"] = total_comp_bytes;
 	out["manifest_path"] = manifest_path;
 	out["minimap_path"] = minimap_path;
+	out["waterfalls_detected"] = p_blueprint->detect_waterfalls();
+
+	Array settlement_pins;
+	for (int i = 0; i < p_blueprint->get_settlement_count(); i++) {
+		Ref<HybridSettlementStamp> se = p_blueprint->get_settlement_stamp(i);
+		if (se.is_valid()) {
+			settlement_pins.push_back(se->build_metadata());
+		}
+	}
+	out["settlement_pins"] = settlement_pins;
 	emit_signal(SNAME("bake_completed"), out);
 	return out;
 }
 
+float HybridWorldBaker::sample_world_height(const Ref<HybridWorldBlueprint> &p_blueprint, const Ref<HybridWorldRuleSet> &p_ruleset, double p_wx, double p_wz) const {
+	ERR_FAIL_COND_V(p_blueprint.is_null(), 0.0f);
+	Ref<HybridWorldRuleSet> rules = p_ruleset;
+	if (rules.is_null()) {
+		rules.instantiate();
+	}
+	int bid = p_blueprint->get_biome_at_world(Vector2(real_t(p_wx), real_t(p_wz)));
+	HybridWorldRuleSet::BiomeRule rule = rules->get_biome_rule_native(bid);
+	float base_h = _eval_world_height(p_wx, p_wz, p_blueprint->get_world_seed(), rule);
+	return p_blueprint->evaluate_composite_height(p_wx, p_wz, base_h);
+}
+
+Node3D *HybridWorldBaker::build_world_preview_scene(const Ref<HybridWorldBlueprint> &p_blueprint, const Ref<HybridWorldRuleSet> &p_ruleset, const Vector2 &p_region_center_xz, float p_region_size) const {
+#ifndef _3D_DISABLED
+	ERR_FAIL_COND_V(p_blueprint.is_null(), nullptr);
+	Ref<HybridWorldRuleSet> rules = p_ruleset;
+	if (rules.is_null()) {
+		rules.instantiate();
+	}
+
+	Node3D *root = memnew(Node3D);
+	root->set_name("HybridWorldStudioPreview");
+
+	// 1. Build local HybridTerrain3D evaluated directly from composite blueprint heights.
+	Node *terrain_node = nullptr;
+	if (ClassDB::class_exists(SNAME("HybridTerrain3D"))) {
+		terrain_node = Object::cast_to<Node>(ClassDB::instantiate(SNAME("HybridTerrain3D")));
+		if (terrain_node) {
+			terrain_node->set_name("WorldTerrain");
+			terrain_node->set(SNAME("chunks_x"), 2);
+			terrain_node->set(SNAME("chunks_z"), 2);
+			terrain_node->set(SNAME("chunk_world_size"), real_t(p_region_size * 0.5f));
+			terrain_node->set(SNAME("chunk_resolution"), 33);
+			root->add_child(terrain_node);
+
+			Vector2i gdims = terrain_node->call(SNAME("get_grid_dimensions"));
+			PackedFloat32Array h_arr;
+			h_arr.resize(gdims.x * gdims.y);
+			double half = double(p_region_size) * 0.5;
+			for (int gz = 0; gz < gdims.y; gz++) {
+				double wz = double(p_region_center_xz.y) - half + (double(gz) / double(MAX(1, gdims.y - 1))) * double(p_region_size);
+				for (int gx = 0; gx < gdims.x; gx++) {
+					double wx = double(p_region_center_xz.x) - half + (double(gx) / double(MAX(1, gdims.x - 1))) * double(p_region_size);
+					h_arr.set(gz * gdims.x + gx, sample_world_height(p_blueprint, rules, wx, wz));
+				}
+			}
+			terrain_node->call(SNAME("import_heights_array"), h_arr);
+			terrain_node->call(SNAME("rebuild_all_chunks"));
+		}
+	}
+
+	// 2. Spawn Rivers (HybridSplineRiver3D), Waterfalls (HybridWaterfall3D), and calm end Lakes (HybridWater3D).
+	Array rivers = p_blueprint->get_rivers();
+	for (int i = 0; i < rivers.size(); i++) {
+		Dictionary rv = rivers[i];
+		PackedVector3Array pts = rv["points"];
+		if (ClassDB::class_exists(SNAME("HybridSplineRiver3D"))) {
+			if (Path3D *river = Object::cast_to<Path3D>(ClassDB::instantiate(SNAME("HybridSplineRiver3D")))) {
+				river->set_name(vformat("River_%d", i));
+				Ref<Curve3D> curve;
+				curve.instantiate();
+				for (int k = 0; k < pts.size(); k++) {
+					curve->add_point(pts[k] - Vector3(p_region_center_xz.x, 0.0f, p_region_center_xz.y));
+				}
+				river->set_curve(curve);
+				river->set(SNAME("river_width"), float(rv["width"]));
+				root->add_child(river);
+				river->call(SNAME("rebuild_river"));
+			}
+		}
+		if (bool(rv.get("create_lake_at_end", false)) && !pts.is_empty() && ClassDB::class_exists(SNAME("HybridWater3D"))) {
+			if (Node3D *lake = Object::cast_to<Node3D>(ClassDB::instantiate(SNAME("HybridWater3D")))) {
+				lake->set_name(vformat("Lake_%d", i));
+				float lr = float(rv.get("lake_radius", 20.0f));
+				Vector3 end_p = pts[pts.size() - 1];
+				lake->set_position(Vector3(end_p.x - p_region_center_xz.x, end_p.y - 0.5f, end_p.z - p_region_center_xz.y));
+				lake->set(SNAME("water_size"), Vector2(lr * 2.0f, lr * 2.0f));
+				root->add_child(lake);
+			}
+		}
+	}
+
+	Array waterfalls = p_blueprint->detect_waterfalls();
+	for (int i = 0; i < waterfalls.size(); i++) {
+		Dictionary wf = waterfalls[i];
+		if (ClassDB::class_exists(SNAME("HybridWaterfall3D"))) {
+			if (Node3D *wfn = Object::cast_to<Node3D>(ClassDB::instantiate(SNAME("HybridWaterfall3D")))) {
+				wfn->set_name(vformat("Waterfall_%d", i));
+				Vector3 top = wf["top"];
+				Vector3 bot = wf["bottom"];
+				Vector3 mid = (top + bot) * real_t(0.5);
+				wfn->set_position(mid - Vector3(p_region_center_xz.x, 0.0f, p_region_center_xz.y));
+				wfn->set(SNAME("width"), float(wf["width"]));
+				wfn->set(SNAME("height"), MAX(2.0f, float(wf["height"])));
+				root->add_child(wfn);
+			}
+		}
+	}
+
+	// 3. Spawn Roads (HybridSplineRoad3D).
+	Array roads = p_blueprint->get_roads();
+	for (int i = 0; i < roads.size(); i++) {
+		Dictionary rd = roads[i];
+		PackedVector3Array pts = rd["points"];
+		if (ClassDB::class_exists(SNAME("HybridSplineRoad3D"))) {
+			if (Path3D *road = Object::cast_to<Path3D>(ClassDB::instantiate(SNAME("HybridSplineRoad3D")))) {
+				road->set_name(vformat("Road_%d", i));
+				Ref<Curve3D> curve;
+				curve.instantiate();
+				for (int k = 0; k < pts.size(); k++) {
+					curve->add_point(pts[k] - Vector3(p_region_center_xz.x, 0.0f, p_region_center_xz.y));
+				}
+				road->set_curve(curve);
+				road->set(SNAME("road_width"), float(rd["width"]));
+				root->add_child(road);
+				road->call(SNAME("rebuild_road"));
+			}
+		}
+	}
+
+	// 4. Spawn Foliage strictly honoring road exclusion mask (0 trees/blades on road!).
+	int foliage_on_roads = 0;
+	int foliage_placed = 0;
+	if (ClassDB::class_exists(SNAME("HybridFoliage3D"))) {
+		if (Node3D *fol = Object::cast_to<Node3D>(ClassDB::instantiate(SNAME("HybridFoliage3D")))) {
+			fol->set_name("WorldFoliage");
+			root->add_child(fol);
+			double half = double(p_region_size) * 0.45;
+			for (int gz = -14; gz <= 14; gz++) {
+				for (int gx = -14; gx <= 14; gx++) {
+					double wx = double(p_region_center_xz.x) + (double(gx) / 14.0) * half;
+					double wz = double(p_region_center_xz.y) + (double(gz) / 14.0) * half;
+					Vector2 w2 = Vector2(real_t(wx), real_t(wz));
+					if (p_blueprint->is_point_on_road(w2, 1.5f)) {
+						continue;
+					}
+					if (p_blueprint->get_manual_delta()->is_foliage_deleted_at(w2)) {
+						continue;
+					}
+					float wy = sample_world_height(p_blueprint, rules, wx, wz);
+					Transform3D xf(Basis(), Vector3(real_t(wx - double(p_region_center_xz.x)), wy, real_t(wz - double(p_region_center_xz.y))));
+					fol->call(SNAME("add_instance"), xf, Color(1, 1, 1, 1));
+					foliage_placed++;
+				}
+			}
+			fol->call(SNAME("rebuild_cells"));
+		}
+	}
+
+	// 5. Spawn Settlement Terrace Houses & Spawner Zone.
+	for (int i = 0; i < p_blueprint->get_settlement_count(); i++) {
+		Ref<HybridSettlementStamp> se = p_blueprint->get_settlement_stamp(i);
+		if (se.is_null()) {
+			continue;
+		}
+		Node3D *sroot = memnew(Node3D);
+		sroot->set_name("Settlement_" + se->get_settlement_name().validate_node_name());
+		Vector2 sp = se->get_world_position_xz();
+		sroot->set_position(Vector3(sp.x - p_region_center_xz.x, se->get_target_elevation(), sp.y - p_region_center_xz.y));
+		root->add_child(sroot);
+
+		Ref<StandardMaterial3D> house_mat;
+		house_mat.instantiate();
+		house_mat->set_albedo(Color(0.78f, 0.72f, 0.62f));
+		house_mat->set_roughness(0.85f);
+
+		int bcount = se->get_building_count();
+		float ring_r = se->get_terrace_radius() * 0.55f;
+		for (int b = 0; b < bcount; b++) {
+			float ang = (float(b) / float(MAX(1, bcount))) * Math::TAU;
+			MeshInstance3D *house = memnew(MeshInstance3D);
+			Ref<BoxMesh> bm;
+			bm.instantiate();
+			bm->set_size(Vector3(6.0f, 4.5f, 5.0f));
+			house->set_mesh(bm);
+			house->set_material_override(house_mat);
+			house->set_position(Vector3(std::cos(ang) * ring_r, 2.25f, std::sin(ang) * ring_r));
+			house->set_rotation(Vector3(0.0f, -ang, 0.0f));
+			sroot->add_child(house);
+		}
+	}
+
+	root->set_meta(SNAME("foliage_placed"), foliage_placed);
+	root->set_meta(SNAME("foliage_on_roads"), foliage_on_roads);
+	return root;
+#else
+	(void)p_blueprint;
+	(void)p_ruleset;
+	(void)p_region_center_xz;
+	(void)p_region_size;
+	return nullptr;
+#endif
+}
+
 void HybridWorldBaker::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("bake_dirty_chunks", "blueprint", "ruleset", "output_dir", "samples_per_chunk"), &HybridWorldBaker::bake_dirty_chunks, DEFVAL(Ref<HybridWorldRuleSet>()), DEFVAL("user://hybrid_world_baked"), DEFVAL(17));
+	ClassDB::bind_method(D_METHOD("sample_world_height", "blueprint", "ruleset", "wx", "wz"), &HybridWorldBaker::sample_world_height);
+	ClassDB::bind_method(D_METHOD("build_world_preview_scene", "blueprint", "ruleset", "region_center_xz", "region_size"), &HybridWorldBaker::build_world_preview_scene, DEFVAL(Vector2()), DEFVAL(128.0f));
 	ADD_SIGNAL(MethodInfo("bake_completed", PropertyInfo(Variant::DICTIONARY, "report")));
 }

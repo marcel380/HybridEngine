@@ -7,6 +7,8 @@
 
 #include "hybrid_wizard_doctor.h"
 
+#include "hybrid_project_tools.h"
+
 #include "core/config/project_settings.h"
 #include "core/io/config_file.h"
 #include "core/io/dir_access.h"
@@ -631,10 +633,52 @@ Dictionary HybridDoctor::optimize_texture_import(const String &p_texture_path, c
 	return out;
 }
 
+Dictionary HybridDoctor::audit_pre_release(const String &p_project_dir) {
+	Dictionary out;
+	Array checks;
+	int failed = 0;
+	String abs_dir = ProjectSettings::get_singleton() ? ProjectSettings::get_singleton()->globalize_path(p_project_dir) : p_project_dir;
+	String pfile = abs_dir.path_join("project.godot");
+
+	Ref<ConfigFile> cf;
+	cf.instantiate();
+	bool loaded = (cf->load(pfile) == OK);
+
+	auto add_check = [&](const String &p_name, bool p_ok, const String &p_detail) {
+		Dictionary c;
+		c["name"] = p_name;
+		c["passed"] = p_ok;
+		c["detail"] = p_detail;
+		checks.push_back(c);
+		if (!p_ok) {
+			failed++;
+		}
+	};
+
+	String icon = loaded ? String(cf->get_value("application", "config/icon", "")) : String();
+	add_check("App Icon Configured", !icon.is_empty(), icon.is_empty() ? "Missing application/config/icon" : icon);
+
+	int vw = loaded ? int(cf->get_value("display", "window/size/viewport_width", 1152)) : 0;
+	int vh = loaded ? int(cf->get_value("display", "window/size/viewport_height", 648)) : 0;
+	add_check("Resolution >= 720p", vw >= 1280 && vh >= 720, vformat("%dx%d", vw, vh));
+
+	Dictionary base_audit = audit_project(abs_dir);
+	add_check("RX 580 Safe Settings", bool(base_audit.get("healthy", true)), vformat("%d critical issues", int(base_audit.get("issue_count", 0))));
+
+	Dictionary links = HybridProjectCleaner::validate_broken_links(abs_dir);
+	add_check("Zero Broken res:// Links", bool(links.get("ok", false)), vformat("%d broken refs", int(links.get("broken_count", 0))));
+
+	out["ready_for_release"] = (failed == 0);
+	out["failed_count"] = failed;
+	out["checks"] = checks;
+	return out;
+}
+
 void HybridDoctor::_bind_methods() {
 	ClassDB::bind_static_method("HybridDoctor", D_METHOD("audit_project", "project_dir", "scene_root"), &HybridDoctor::audit_project, DEFVAL(String()), DEFVAL(Variant()));
 	ClassDB::bind_static_method("HybridDoctor", D_METHOD("auto_fix_project", "project_dir"), &HybridDoctor::auto_fix_project);
 	ClassDB::bind_static_method("HybridDoctor", D_METHOD("build_smart_3d_import_config", "asset_path", "use_toon_material", "vhacd_preset"), &HybridDoctor::build_smart_3d_import_config, DEFVAL(false), DEFVAL(1));
 	ClassDB::bind_static_method("HybridDoctor", D_METHOD("audit_textures_vram", "project_dir"), &HybridDoctor::audit_textures_vram);
 	ClassDB::bind_static_method("HybridDoctor", D_METHOD("optimize_texture_import", "texture_path", "action"), &HybridDoctor::optimize_texture_import);
+	ClassDB::bind_static_method("HybridDoctor", D_METHOD("audit_pre_release", "project_dir"), &HybridDoctor::audit_pre_release);
 }

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridWorldManualDelta" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Layer 6 protected manual edits preserving sculpts, placed props, and deleted trees across procedural rebuilds.
+	</brief_description>
+	<description>
+		Stores hand-authored terrain height deltas, manual props, and foliage deletion masks applied last during [HybridWorldBaker] evaluation so regenerating seeds or moving stamps never erases artist work.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

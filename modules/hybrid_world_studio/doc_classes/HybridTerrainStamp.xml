@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridTerrainStamp" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Non-destructive reusable terrain relief stamp with 8 procedural presets and 6 blend modes.
+	</brief_description>
+	<description>
+		Applies normalized heightmap stamps (Cordillera, Volcan, Meseta, Canon, Crater, Isla, Colina, Terraza) with smooth radial falloff and non-destructive Add/Subtract/Flatten/Smooth/Max/Min blending inside [HybridWorldBlueprint].
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

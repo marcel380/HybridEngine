@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridPackageIO" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Portable .hybridpkg (ZIP + manifest.json) exporter and importer for sharing scenes and scripts across projects.
+	</brief_description>
+	<description>
+		Packages selected project files with a structured manifest into a single portable .hybridpkg archive and extracts them cleanly into any target project.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

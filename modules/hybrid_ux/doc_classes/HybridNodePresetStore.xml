@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridNodePresetStore" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Saveable property preset manager for any Hybrid* node.
+	</brief_description>
+	<description>
+		Saves and restores serializable node properties as reusable JSON presets grouped by node class.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

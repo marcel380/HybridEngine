@@ -39,6 +39,13 @@ def get_doc_classes():
         "HybridGreybox3D",
         "HybridStickyNote3D",
         "HybridPrefabLibrary",
+        "HybridNodePresetStore",
+        "HybridEditorProductivity",
+        "HybridProjectCleaner",
+        "HybridSimpleGit",
+        "HybridPackageIO",
+        "HybridTranslationSync",
+        "HybridPromoCapture",
     ]
 
 

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridPromoCapture" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Clean 2K/4K promotional screenshot utility temporarily hiding HUD layers during capture.
+	</brief_description>
+	<description>
+		Captures crisp promotional PNG screenshots from a [Viewport] while automatically hiding and restoring HUD nodes.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>
