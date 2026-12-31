@@ -283,6 +283,13 @@ def generate_sdk_package_versions():
         # For stable versions, use the latest revision version available
         # of the Godot .NET packages.
         godot_dotnet_version_str = ".*"
+        # Suffix Hybrid Engine packages so NuGet never collides with upstream Godot packages.
+        if "hybrid" in version_info.get("name", "").lower():
+            import re
+
+            hybrid_match = re.search(r"(\d+\.\d+\.\d+)", version_info["name"])
+            hybrid_ver = hybrid_match.group(1) if hybrid_match else "4.0.0"
+            godotsharp_version_str += f"-hybrid.{hybrid_ver}"
     else:
         # Pre-releases and development builds.
 

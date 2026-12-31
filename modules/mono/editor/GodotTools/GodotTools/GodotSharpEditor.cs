@@ -8,6 +8,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Xml.Linq;
 using GodotTools.Build;
 using GodotTools.Ides;
 using GodotTools.Ides.Rider;
@@ -641,10 +642,91 @@ namespace GodotTools
             // TranslationParser Plugin
             Internal.EditorTranslationParserAddParser(new CsTranslationParserPlugin());
 
+            EnsureBundledNuGetSource();
             BuildManager.Initialize();
 
             GodotIdeManager = new GodotIdeManager();
             AddChild(GodotIdeManager);
+        }
+
+        private static void EnsureBundledNuGetSource()
+        {
+            // Keep the editor's bundled Hybrid Engine nupkgs folder registered in the user's NuGet.Config
+            // so C# projects resolve Godot.NET.Sdk and Hybrid Engine GodotSharp bindings offline out of the box.
+            try
+            {
+                string nupkgsDir = Path.GetFullPath(Path.Combine(GodotSharpDirs.DataEditorToolsDir, "nupkgs"));
+                if (!System.IO.Directory.Exists(nupkgsDir))
+                    return;
+
+                string nugetDir = OperatingSystem.IsWindows()
+                    ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NuGet")
+                    : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".nuget", "NuGet");
+                string configPath = Path.Combine(nugetDir, "NuGet.Config");
+
+                XDocument doc;
+                bool changed = false;
+                if (File.Exists(configPath))
+                {
+                    doc = XDocument.Load(configPath);
+                }
+                else
+                {
+                    System.IO.Directory.CreateDirectory(nugetDir);
+                    doc = new XDocument(new XDeclaration("1.0", "utf-8", null), new XElement("configuration"));
+                    changed = true;
+                }
+
+                var root = doc.Root ?? new XElement("configuration");
+                if (doc.Root == null)
+                {
+                    doc.Add(root);
+                    changed = true;
+                }
+
+                var sources = root.Element("packageSources");
+                if (sources == null)
+                {
+                    sources = new XElement("packageSources");
+                    root.Add(sources);
+                    changed = true;
+                }
+
+                const string sourceKey = "HybridEngineLocal";
+                var existing = sources.Elements("add")
+                    .FirstOrDefault(e => string.Equals((string?)e.Attribute("key"), sourceKey, StringComparison.OrdinalIgnoreCase));
+                if (existing == null)
+                {
+                    sources.Add(new XElement("add", new XAttribute("key", sourceKey), new XAttribute("value", nupkgsDir)));
+                    changed = true;
+                }
+                else if (!string.Equals((string?)existing.Attribute("value"), nupkgsDir, StringComparison.OrdinalIgnoreCase))
+                {
+                    existing.SetAttributeValue("value", nupkgsDir);
+                    changed = true;
+                }
+
+                var mapping = root.Element("packageSourceMapping");
+                if (mapping != null)
+                {
+                    var mapped = mapping.Elements("packageSource")
+                        .FirstOrDefault(e => string.Equals((string?)e.Attribute("key"), sourceKey, StringComparison.OrdinalIgnoreCase));
+                    if (mapped == null)
+                    {
+                        mapping.Add(new XElement("packageSource",
+                            new XAttribute("key", sourceKey),
+                            new XElement("package", new XAttribute("pattern", "Godot*"))));
+                        changed = true;
+                    }
+                }
+
+                if (changed)
+                    doc.Save(configPath);
+            }
+            catch (Exception e)
+            {
+                GD.PushWarning($"Could not register bundled Hybrid Engine NuGet feed: {e.Message}");
+            }
         }
 
         public override void _DisablePlugin()
