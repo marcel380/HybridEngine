@@ -125,7 +125,11 @@ private:
 	bool is_host = false;
 	int max_players = 4;
 	float interest_radius = 120.0f;
+	float cell_size_m = 128.0f;
 	HashMap<int, Vector3> peer_positions;
+	Vector<int> peer_join_order;
+	Dictionary shared_world_state;
+	bool dedicated_headless = false;
 
 protected:
 	static void _bind_methods();
@@ -143,8 +147,23 @@ public:
 
 	void set_interest_radius(float p_rad) { interest_radius = MAX(10.0f, p_rad); }
 	float get_interest_radius() const { return interest_radius; }
+	void set_cell_size(float p_size) { cell_size_m = MAX(16.0f, p_size); }
+	float get_cell_size() const { return cell_size_m; }
 	void update_peer_position(int p_peer_id, const Vector3 &p_pos);
+	Vector2i get_peer_cell(int p_peer_id) const;
 	PackedInt32Array get_peers_in_interest_radius(int p_observer_peer_id, float p_radius_override = -1.0f) const;
+	PackedInt32Array get_peers_in_active_cells(int p_observer_peer_id, int p_cell_radius = 1) const;
+
+	// T078: Co-op Host Migration preserving shared world & quest state.
+	void register_peer_member(int p_peer_id);
+	void set_shared_world_state(const Dictionary &p_state) { shared_world_state = p_state.duplicate(true); }
+	Dictionary get_shared_world_state() const { return shared_world_state; }
+	Dictionary migrate_host(int p_disconnected_host_id = 1);
+
+	// T079: Headless Dedicated Server mode (--hybrid-dedicated).
+	static bool is_dedicated_server_cli_enabled();
+	Dictionary start_dedicated_server(int p_port = 27845, int p_max_players = 8);
+	bool is_dedicated_headless() const { return dedicated_headless; }
 
 	HybridCoopSession() = default;
 	~HybridCoopSession();

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridAudioFFT" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Lightweight C++ Radix-2 FFT band analyzer, beat detector, and RMS/LUFS loudness meter.
+	</brief_description>
+	<description>
+		Computes sub-bass, bass, mid, and treble band energy, adaptive beat triggers, and approximate LUFS/RMS bus loudness metrics for music-reactive VFX and mix monitoring.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

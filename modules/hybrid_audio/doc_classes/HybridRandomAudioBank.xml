@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridRandomAudioBank" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		One-click random audio container with anti-repetition history and pitch/volume variation.
+	</brief_description>
+	<description>
+		Picks audio clips from a bank while avoiding recently played entries and applying randomized pitch and dB gain offsets.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

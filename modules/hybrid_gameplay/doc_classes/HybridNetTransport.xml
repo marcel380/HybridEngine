@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridNetTransport" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Pluggable transport abstraction for ENet Direct, STUN/Relay, Steam Relay, and EOS Relay.
+	</brief_description>
+	<description>
+		Decouples co-op sessions from port forwarding by supporting direct ENet as well as pluggable NAT punchthrough and relay backends.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

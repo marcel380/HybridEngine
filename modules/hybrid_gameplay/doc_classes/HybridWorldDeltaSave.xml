@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridWorldDeltaSave" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Incremental Zstd-compressed world delta save storing only changes from the base world.
+	</brief_description>
+	<description>
+		Tracks opened chests, defeated bosses, broken destructibles, and custom category deltas into compact kilobyte-sized binary files.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

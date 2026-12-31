@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridNetLocomotion" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Client-side prediction buffer and authoritative server reconciliation for co-op locomotion.
+	</brief_description>
+	<description>
+		Stores tick-stamped movement inputs, simulates local prediction instantaneously, and reconciles mispredictions by replaying unacknowledged ticks from authoritative server states.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

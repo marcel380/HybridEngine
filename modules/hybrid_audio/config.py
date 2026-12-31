@@ -15,6 +15,13 @@ def get_doc_classes():
         "HybridVoiceManager",
         "HybridSoundPool3D",
         "HybridAmbientSoundscape",
+        "HybridHRTFProcessor",
+        "HybridAcousticPortal3D",
+        "HybridProceduralAudio",
+        "HybridAudioPrebufferCache",
+        "HybridAudioSnapshot",
+        "HybridAudioFFT",
+        "HybridRandomAudioBank",
     ]
 
 

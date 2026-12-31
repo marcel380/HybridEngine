@@ -697,9 +697,60 @@ void HybridDoctor::_bind_methods() {
 	ClassDB::bind_static_method("HybridDoctor", D_METHOD("optimize_texture_import", "texture_path", "action"), &HybridDoctor::optimize_texture_import);
 	ClassDB::bind_static_method("HybridDoctor", D_METHOD("audit_pre_release", "project_dir"), &HybridDoctor::audit_pre_release);
 	ClassDB::bind_static_method("HybridDoctor", D_METHOD("get_gpu_budget_guide", "profile_name"), &HybridDoctor::get_gpu_budget_guide, DEFVAL(String()));
+	ClassDB::bind_static_method("HybridDoctor", D_METHOD("audit_uncompressed_audio", "project_dir", "max_wav_mb"), &HybridDoctor::audit_uncompressed_audio, DEFVAL(2.0));
 }
 
 Dictionary HybridDoctor::get_gpu_budget_guide(const String &p_profile_name) {
 	String prof = p_profile_name.is_empty() ? HybridGPUBudgetGuide::detect_recommended_profile() : p_profile_name;
 	return HybridGPUBudgetGuide::get_profile(prof);
+}
+
+static void _scan_wav_files(const String &p_dir, Vector<String> &r_paths) {
+	Ref<DirAccess> da = DirAccess::open(p_dir);
+	if (da.is_null()) {
+		return;
+	}
+	da->list_dir_begin();
+	String fn = da->get_next();
+	while (!fn.is_empty()) {
+		if (fn == "." || fn == "..") {
+			fn = da->get_next();
+			continue;
+		}
+		String full = p_dir.path_join(fn);
+		if (da->current_is_dir()) {
+			if (!fn.begins_with(".")) {
+				_scan_wav_files(full, r_paths);
+			}
+		} else if (fn.get_extension().to_lower() == "wav") {
+			r_paths.push_back(full);
+		}
+		fn = da->get_next();
+	}
+	da->list_dir_end();
+}
+
+Array HybridDoctor::audit_uncompressed_audio(const String &p_project_dir, double p_max_wav_mb) {
+	String abs_dir = ProjectSettings::get_singleton() ? ProjectSettings::get_singleton()->globalize_path(p_project_dir) : p_project_dir;
+	Vector<String> files;
+	_scan_wav_files(abs_dir, files);
+	Array warnings;
+	for (int i = 0; i < files.size(); i++) {
+		Ref<FileAccess> fa = FileAccess::open(files[i], FileAccess::READ);
+		if (fa.is_null()) {
+			continue;
+		}
+		const double mb = double(fa->get_length()) / (1024.0 * 1024.0);
+		const String low = files[i].to_lower();
+		const bool looks_like_music = low.contains("music") || low.contains("bgm") || low.contains("ost") || low.contains("theme");
+		if (mb >= p_max_wav_mb || (looks_like_music && mb >= 0.5)) {
+			Dictionary w;
+			w["path"] = files[i];
+			w["size_mb"] = mb;
+			w["likely_music"] = looks_like_music;
+			w["recommendation"] = "Convert long WAV to OGG Vorbis / Opus streaming to save RAM and disk space.";
+			warnings.push_back(w);
+		}
+	}
+	return warnings;
 }

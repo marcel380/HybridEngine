@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridAcousticPortal3D" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Acoustic doorway or window portal modulating sound direction, gain, and low-pass filtering.
+	</brief_description>
+	<description>
+		Channels sound propagation between rooms using a continuous open_amount (0..1) parameter that bends apparent direction and adjusts attenuation and cutoff frequency.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

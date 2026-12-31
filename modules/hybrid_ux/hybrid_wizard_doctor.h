@@ -83,6 +83,8 @@ public:
 	static Dictionary audit_pre_release(const String &p_project_dir);
 	// P084: Recommended GPU target budgets (RX 580 8GB, Steam Deck 800p, RTX 3060+).
 	static Dictionary get_gpu_budget_guide(const String &p_profile_name = String());
+	// P057: Detector of heavy uncompressed .wav audio files (e.g. long music left as WAV).
+	static Array audit_uncompressed_audio(const String &p_project_dir, double p_max_wav_mb = 2.0);
 
 	HybridDoctor() = default;
 };

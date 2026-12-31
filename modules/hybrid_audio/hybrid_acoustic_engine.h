@@ -12,6 +12,7 @@
 #include "core/templates/vector.h"
 #include "core/variant/binder_common.h"
 #include "core/variant/dictionary.h"
+#include "core/variant/typed_array.h"
 #include "scene/3d/node_3d.h"
 
 // #72: Smooth Reverb Zone volume (Cave, Interior, Cathedral, Forest) with priority & blend distance.
@@ -77,6 +78,7 @@ private:
 	float current_cutoff_hz = 20000.0f;
 	bool underwater = false;
 	NodePath water_path;
+	int amortized_ray_cursor = 0;
 
 protected:
 	static void _bind_methods();
@@ -92,6 +94,13 @@ public:
 	bool update_underwater_state(const Vector3 &p_camera_pos, Node *p_water_override = nullptr);
 	bool is_underwater() const { return underwater; }
 	float get_active_lowpass_hz() const { return current_cutoff_hz; }
+
+	// T061: Amortized geometric acoustic raytracing (4-8 rays) for automatic room size & RT60.
+	Dictionary trace_room_acoustics(const Vector3 &p_source_pos, int p_ray_count = 8, real_t p_max_dist = 40.0, const TypedArray<AABB> &p_virtual_walls = TypedArray<AABB>());
+	// T065: Physical Doppler pitch shift & distance/humidity atmospheric low-pass absorption.
+	Dictionary compute_doppler_and_air_absorption(const Vector3 &p_listener_pos, const Vector3 &p_listener_vel, const Vector3 &p_source_pos, const Vector3 &p_source_vel, float p_humidity_01 = 0.5f, float p_speed_of_sound = 343.0f) const;
+	// P054: Editor live preview of occlusion & underwater state at editor camera coordinates.
+	Dictionary preview_editor_acoustics(const Vector3 &p_camera_pos, const Vector3 &p_source_pos, Node *p_water_override = nullptr);
 
 	HybridAcousticEngine() = default;
 };

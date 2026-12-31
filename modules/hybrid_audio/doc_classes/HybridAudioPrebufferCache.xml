@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridAudioPrebufferCache" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Header pre-buffer cache for zero-latency Opus/OGG streaming playback starts.
+	</brief_description>
+	<description>
+		Preloads the initial kilobytes of long streamed audio tracks in memory so playback starts immediately without disk seek stalls.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridMatchReplay" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Compact binary match replay recorder and variable-speed playback controller.
+	</brief_description>
+	<description>
+		Records player inputs and periodic state snapshots into Zstd-compressed replay files and plays them back at configurable speeds.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

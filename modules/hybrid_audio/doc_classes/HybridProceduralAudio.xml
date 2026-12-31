@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridProceduralAudio" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Loop-free procedural DSP synthesizer for dynamic wind, rain, and river currents.
+	</brief_description>
+	<description>
+		Generates modulated non-repeating PCM audio buffers driven in real time by wind speed, rainfall intensity, and river flow rate.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

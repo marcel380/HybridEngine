@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridHRTFProcessor" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Lightweight binaural HRTF processor (ITD/ILD + directional elevation and front/back cues).
+	</brief_description>
+	<description>
+		Computes interaural time difference, head-shadow intensity difference, and pinna spectral shelving for Headphones 3D spatial audio.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

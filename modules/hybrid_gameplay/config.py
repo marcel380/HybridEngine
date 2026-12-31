@@ -26,6 +26,13 @@ def get_doc_classes():
         "HybridShopInventory",
         "HybridEnemyWizard",
         "HybridLiveGameInspector",
+        "HybridNetLocomotion",
+        "HybridNetCombat",
+        "HybridBitPacker",
+        "HybridNetTransport",
+        "HybridWorldDeltaSave",
+        "HybridWorldDB",
+        "HybridMatchReplay",
     ]
 
 

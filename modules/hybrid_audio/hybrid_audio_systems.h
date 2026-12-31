@@ -23,6 +23,7 @@ class HybridSurfaceAudio : public Node {
 
 private:
 	HashMap<StringName, String> surface_sound_bank;
+	HashMap<int, String> terrain_layer_banks;
 
 protected:
 	static void _bind_methods();
@@ -31,6 +32,10 @@ public:
 	void register_surface_sound(const StringName &p_surface_tag, const String &p_sound_id);
 	String get_surface_sound(const StringName &p_surface_tag) const;
 	StringName resolve_surface_at(const Vector3 &p_world_pos, Node *p_collider = nullptr, Node *p_water = nullptr, Node *p_terrain = nullptr) const;
+	// P052: Terrain layer to footstep sound bank mapping.
+	void bind_terrain_layer_bank(int p_layer_index, const String &p_bank_id);
+	String get_terrain_layer_bank(int p_layer_index) const;
+	Dictionary get_terrain_layer_mappings() const;
 
 	HybridSurfaceAudio();
 };
@@ -54,6 +59,7 @@ private:
 	float duck_db = -10.0f;
 	float current_duck_db = 0.0f;
 	NodePath music_director_path;
+	HashMap<StringName, Dictionary> imported_voice_bank;
 
 	void _start_next_voice();
 
@@ -75,6 +81,15 @@ public:
 	Dictionary get_current_subtitle() const;
 	int get_queue_size() const { return int(queue.size()); }
 
+	// T070: Accessible Closed Captions (CC) + directional audio event indicators.
+	Dictionary emit_directional_cc_event(const String &p_description, const Vector3 &p_source_pos, const Vector3 &p_listener_pos, const Vector3 &p_listener_forward = Vector3(0, 0, -1), const Vector3 &p_listener_right = Vector3(1, 0, 0), int p_severity = 1);
+	// P055: Bulk CSV importer linking dialogue IDs -> subtitle + .ogg/.wav clip path.
+	int import_voices_csv(const String &p_csv_text);
+	Dictionary get_imported_voice(const StringName &p_dialogue_id) const;
+	// P060: Auto-timed readable subtitle duration when no voice clip exists yet.
+	static float estimate_subtitle_duration(const String &p_text, float p_words_per_min = 150.0f);
+	float enqueue_auto_timed_subtitle(const String &p_speaker, const String &p_text, int p_priority = 0);
+
 	HybridVoiceManager() = default;
 };
 
@@ -89,12 +104,18 @@ private:
 		StringName sound_id;
 		Vector3 position;
 		int priority = 0;
+		float duration_sec = 1.0f;
+		float elapsed_sec = 0.0f;
 		float remaining_sec = 1.0f;
+		bool is_virtual = false;
 	};
 
 	int max_voices = 16;
 	int next_handle = 1;
+	Vector3 last_listener_pos;
 	LocalVector<ActiveVoice> voices;
+
+	void _rebalance_virtual_voices(const Vector3 &p_listener_pos);
 
 protected:
 	static void _bind_methods();
@@ -104,8 +125,11 @@ public:
 	int get_max_voices() const { return max_voices; }
 
 	int play_sound_3d(const StringName &p_sound_id, const Vector3 &p_world_pos, const Vector3 &p_listener_pos, int p_priority = 0, float p_duration_sec = 1.0f);
-	void step_pool(float p_delta);
-	int get_active_voice_count() const { return int(voices.size()); }
+	void step_pool(float p_delta, const Vector3 &p_listener_pos = Vector3(1e9, 1e9, 1e9));
+	bool update_voice_position(int p_handle, const Vector3 &p_new_pos);
+	int get_active_voice_count() const;
+	int get_virtual_voice_count() const;
+	Dictionary get_voice_state(int p_handle) const;
 	void clear_pool() { voices.clear(); }
 
 	HybridSoundPool3D() = default;
@@ -130,6 +154,7 @@ private:
 	float thunder_gain = 0.0f;
 	float day_birds_gain = 0.6f;
 	float night_crickets_gain = 0.0f;
+	HashMap<int, Dictionary> biome_soundscapes;
 
 protected:
 	static void _bind_methods();
@@ -141,6 +166,9 @@ public:
 
 	Dictionary update_from_weather(float p_time_of_day, int p_weather_preset, float p_wind_strength = 0.3f);
 	Dictionary sync_with_sky_weather(Node *p_sky_weather);
+	// P058: Bind ambient layers directly to HybridWorldRuleSet biome IDs.
+	void bind_biome_soundscape(int p_biome_id, float p_wind_gain, float p_rain_gain, const String &p_ambience_track);
+	Dictionary apply_biome_soundscape(int p_biome_id);
 
 	HybridAmbientSoundscape() = default;
 };

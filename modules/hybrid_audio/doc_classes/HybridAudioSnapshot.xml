@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridAudioSnapshot" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Priority-stacked audio mix snapshot manager for smooth transitions between gameplay states.
+	</brief_description>
+	<description>
+		Blends stackable bus gain snapshots (Combat, Dialogue, Underwater, Pause, Critical) with configurable fade durations and priority resolution.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

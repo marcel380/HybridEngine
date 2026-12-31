@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridWorldDB" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Atomic transactional binary key-value store with Zstd compression and SHA-256 verification.
+	</brief_description>
+	<description>
+		Persists tens of thousands of world objects atomically via write-to-temp and rename with rollback support and cryptographic integrity checks.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

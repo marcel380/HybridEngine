@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridNetCombat" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Snapshot interpolation and bounded server-side lag-compensated combat hit verification.
+	</brief_description>
+	<description>
+		Records timestamped hurtbox snapshots per entity, interpolates remote entities for rendering, and rewinds hurtboxes within a safe max_rewind_ms window for fair co-op hit registration.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

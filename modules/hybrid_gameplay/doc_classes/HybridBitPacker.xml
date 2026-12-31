@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridBitPacker" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Bit-level delta packer with quantized Vector3 and smallest-three Quaternion compression.
+	</brief_description>
+	<description>
+		Packs entity state deltas at bit granularity, reducing multiplayer bandwidth by 60-80% compared to uncompressed Variant serialization.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

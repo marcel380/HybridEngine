@@ -12,6 +12,7 @@
 #include "hybrid_dialogue.h"
 #include "hybrid_gas.h"
 #include "hybrid_inventory.h"
+#include "hybrid_net_persistence.h"
 #include "hybrid_quest_manager.h"
 #include "hybrid_rpg_tools.h"
 #include "hybrid_save_system.h"
@@ -646,6 +647,13 @@ void initialize_hybrid_gameplay_module(ModuleInitializationLevel p_level) {
 		GDREGISTER_CLASS(HybridShopInventory);
 		GDREGISTER_CLASS(HybridEnemyWizard);
 		GDREGISTER_CLASS(HybridLiveGameInspector);
+		GDREGISTER_CLASS(HybridNetLocomotion);
+		GDREGISTER_CLASS(HybridNetCombat);
+		GDREGISTER_CLASS(HybridBitPacker);
+		GDREGISTER_CLASS(HybridNetTransport);
+		GDREGISTER_CLASS(HybridWorldDeltaSave);
+		GDREGISTER_CLASS(HybridWorldDB);
+		GDREGISTER_CLASS(HybridMatchReplay);
 
 		hybrid_save_singleton = memnew(HybridSaveSystem);
 		Engine::get_singleton()->add_singleton(Engine::Singleton("HybridSaveSystem", hybrid_save_singleton));

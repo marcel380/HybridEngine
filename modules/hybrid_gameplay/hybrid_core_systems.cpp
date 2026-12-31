@@ -11,6 +11,7 @@
 #include "core/io/file_access.h"
 #include "core/io/json.h"
 #include "core/object/class_db.h"
+#include "core/os/os.h"
 #include "core/os/time.h"
 
 // ======================== HybridEventBus (#66) ========================
@@ -324,7 +325,9 @@ void HybridCoopSession::leave_session() {
 		peer.unref();
 	}
 	is_host = false;
+	dedicated_headless = false;
 	peer_positions.clear();
+	peer_join_order.clear();
 }
 
 void HybridCoopSession::poll_session() {
@@ -347,6 +350,15 @@ int HybridCoopSession::get_unique_id() const {
 
 void HybridCoopSession::update_peer_position(int p_peer_id, const Vector3 &p_pos) {
 	peer_positions[p_peer_id] = p_pos;
+	register_peer_member(p_peer_id);
+}
+
+Vector2i HybridCoopSession::get_peer_cell(int p_peer_id) const {
+	if (!peer_positions.has(p_peer_id)) {
+		return Vector2i();
+	}
+	const Vector3 p = peer_positions[p_peer_id];
+	return Vector2i(int(Math::floor(p.x / real_t(cell_size_m))), int(Math::floor(p.z / real_t(cell_size_m))));
 }
 
 PackedInt32Array HybridCoopSession::get_peers_in_interest_radius(int p_observer_peer_id, float p_radius_override) const {
@@ -365,6 +377,73 @@ PackedInt32Array HybridCoopSession::get_peers_in_interest_radius(int p_observer_
 	return out;
 }
 
+PackedInt32Array HybridCoopSession::get_peers_in_active_cells(int p_observer_peer_id, int p_cell_radius) const {
+	PackedInt32Array out;
+	if (!peer_positions.has(p_observer_peer_id)) {
+		return out;
+	}
+	const Vector2i obs_cell = get_peer_cell(p_observer_peer_id);
+	const int cr = MAX(0, p_cell_radius);
+	for (const KeyValue<int, Vector3> &E : peer_positions) {
+		if (E.key == p_observer_peer_id) {
+			continue;
+		}
+		const Vector2i c = get_peer_cell(E.key);
+		if (Math::abs(c.x - obs_cell.x) <= cr && Math::abs(c.y - obs_cell.y) <= cr) {
+			out.push_back(E.key);
+		}
+	}
+	return out;
+}
+
+void HybridCoopSession::register_peer_member(int p_peer_id) {
+	if (!peer_join_order.has(p_peer_id)) {
+		peer_join_order.push_back(p_peer_id);
+	}
+}
+
+Dictionary HybridCoopSession::migrate_host(int p_disconnected_host_id) {
+	Dictionary out;
+	out["migrated"] = false;
+	peer_join_order.erase(p_disconnected_host_id);
+	peer_positions.erase(p_disconnected_host_id);
+	if (peer_join_order.is_empty()) {
+		out["new_host_id"] = 0;
+		return out;
+	}
+	const int new_host = peer_join_order[0];
+	is_host = true;
+	out["migrated"] = true;
+	out["new_host_id"] = new_host;
+	out["preserved_state_keys"] = shared_world_state.size();
+	out["shared_world_state"] = shared_world_state.duplicate(true);
+	emit_signal(SNAME("host_migrated"), new_host, shared_world_state);
+	return out;
+}
+
+bool HybridCoopSession::is_dedicated_server_cli_enabled() {
+	List<String> args = OS::get_singleton()->get_cmdline_args();
+	for (const String &a : args) {
+		if (a == "--hybrid-dedicated") {
+			return true;
+		}
+	}
+	return false;
+}
+
+Dictionary HybridCoopSession::start_dedicated_server(int p_port, int p_max_players) {
+	Error err = host_session(p_port, p_max_players);
+	dedicated_headless = (err == OK);
+	Dictionary out;
+	out["ok"] = (err == OK);
+	out["error"] = int(err);
+	out["port"] = p_port;
+	out["max_players"] = max_players;
+	out["headless"] = dedicated_headless;
+	out["cli_flag_detected"] = is_dedicated_server_cli_enabled();
+	return out;
+}
+
 void HybridCoopSession::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("host_session", "port", "max_players"), &HybridCoopSession::host_session, DEFVAL(27845), DEFVAL(4));
 	ClassDB::bind_method(D_METHOD("join_session", "address", "port"), &HybridCoopSession::join_session, DEFVAL("127.0.0.1"), DEFVAL(27845));
@@ -376,9 +455,22 @@ void HybridCoopSession::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_unique_id"), &HybridCoopSession::get_unique_id);
 	ClassDB::bind_method(D_METHOD("set_interest_radius", "radius"), &HybridCoopSession::set_interest_radius);
 	ClassDB::bind_method(D_METHOD("get_interest_radius"), &HybridCoopSession::get_interest_radius);
+	ClassDB::bind_method(D_METHOD("set_cell_size", "size"), &HybridCoopSession::set_cell_size);
+	ClassDB::bind_method(D_METHOD("get_cell_size"), &HybridCoopSession::get_cell_size);
 	ClassDB::bind_method(D_METHOD("update_peer_position", "peer_id", "position"), &HybridCoopSession::update_peer_position);
+	ClassDB::bind_method(D_METHOD("get_peer_cell", "peer_id"), &HybridCoopSession::get_peer_cell);
 	ClassDB::bind_method(D_METHOD("get_peers_in_interest_radius", "observer_peer_id", "radius_override"), &HybridCoopSession::get_peers_in_interest_radius, DEFVAL(-1.0f));
+	ClassDB::bind_method(D_METHOD("get_peers_in_active_cells", "observer_peer_id", "cell_radius"), &HybridCoopSession::get_peers_in_active_cells, DEFVAL(1));
+	ClassDB::bind_method(D_METHOD("register_peer_member", "peer_id"), &HybridCoopSession::register_peer_member);
+	ClassDB::bind_method(D_METHOD("set_shared_world_state", "state"), &HybridCoopSession::set_shared_world_state);
+	ClassDB::bind_method(D_METHOD("get_shared_world_state"), &HybridCoopSession::get_shared_world_state);
+	ClassDB::bind_method(D_METHOD("migrate_host", "disconnected_host_id"), &HybridCoopSession::migrate_host, DEFVAL(1));
+	ClassDB::bind_static_method("HybridCoopSession", D_METHOD("is_dedicated_server_cli_enabled"), &HybridCoopSession::is_dedicated_server_cli_enabled);
+	ClassDB::bind_method(D_METHOD("start_dedicated_server", "port", "max_players"), &HybridCoopSession::start_dedicated_server, DEFVAL(27845), DEFVAL(8));
+	ClassDB::bind_method(D_METHOD("is_dedicated_headless"), &HybridCoopSession::is_dedicated_headless);
 
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "interest_radius", PROPERTY_HINT_RANGE, "10.0,2000.0,5.0,suffix:m"), "set_interest_radius", "get_interest_radius");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "cell_size", PROPERTY_HINT_RANGE, "16.0,1024.0,8.0,suffix:m"), "set_cell_size", "get_cell_size");
 	ADD_SIGNAL(MethodInfo("session_started", PropertyInfo(Variant::BOOL, "is_host"), PropertyInfo(Variant::INT, "port")));
+	ADD_SIGNAL(MethodInfo("host_migrated", PropertyInfo(Variant::INT, "new_host_id"), PropertyInfo(Variant::DICTIONARY, "shared_world_state")));
 }
