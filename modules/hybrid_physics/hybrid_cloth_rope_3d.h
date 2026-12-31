@@ -36,6 +36,13 @@ private:
 	Ref<Material> cloth_material;
 
 	LocalVector<Particle> particles;
+	struct DynamicCollider {
+		ObjectID body_id;
+		float radius = 0.5f;
+	};
+	LocalVector<DynamicCollider> dynamic_colliders;
+	float bidirectional_reaction = 0.65f;
+	Vector3 last_reaction_impulse;
 	MeshInstance3D *mesh_instance = nullptr;
 	Ref<ArrayMesh> cloth_mesh;
 	double sim_time = 0.0;
@@ -59,6 +66,11 @@ public:
 	Ref<Material> get_cloth_material() const { return cloth_material; }
 
 	void set_particle_pinned(int p_x, int p_y, bool p_pinned);
+	void register_dynamic_collider(Node3D *p_body, float p_radius = 0.5f);
+	void clear_dynamic_colliders();
+	void set_bidirectional_reaction(float p_val) { bidirectional_reaction = CLAMP(p_val, 0.0f, 4.0f); }
+	float get_bidirectional_reaction() const { return bidirectional_reaction; }
+	Vector3 get_last_reaction_impulse() const { return last_reaction_impulse; }
 	void step_cloth(float p_delta);
 	Vector3 get_particle_position(int p_index) const;
 	int get_particle_count() const { return int(particles.size()); }
@@ -87,6 +99,19 @@ private:
 	NodePath end_anchor_path;
 
 	LocalVector<RopeNode> nodes;
+	struct DynamicCollider {
+		ObjectID body_id;
+		float radius = 0.45f;
+	};
+	struct SuspendedBody {
+		int node_index = -1;
+		ObjectID body_id;
+		float cable_slack = 0.0f;
+	};
+	LocalVector<DynamicCollider> dynamic_colliders;
+	LocalVector<SuspendedBody> suspended_bodies;
+	float bidirectional_reaction = 0.85f;
+	Vector3 last_reaction_impulse;
 	MeshInstance3D *mesh_instance = nullptr;
 	Ref<ArrayMesh> rope_mesh;
 
@@ -109,6 +134,14 @@ public:
 
 	void set_end_anchor_path(const NodePath &p_path) { end_anchor_path = p_path; }
 	NodePath get_end_anchor_path() const { return end_anchor_path; }
+
+	void register_dynamic_collider(Node3D *p_body, float p_radius = 0.45f);
+	void clear_dynamic_colliders();
+	void attach_body_to_node(int p_node_index, Node3D *p_body, float p_slack = 0.0f);
+	void clear_attached_bodies();
+	void set_bidirectional_reaction(float p_val) { bidirectional_reaction = CLAMP(p_val, 0.0f, 4.0f); }
+	float get_bidirectional_reaction() const { return bidirectional_reaction; }
+	Vector3 get_last_reaction_impulse() const { return last_reaction_impulse; }
 
 	void step_rope(float p_delta);
 	Vector3 get_node_position(int p_index) const;

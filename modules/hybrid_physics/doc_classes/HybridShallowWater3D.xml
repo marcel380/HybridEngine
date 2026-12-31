@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridShallowWater3D" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Localized 2.5D Shallow Water Equations fluid simulator over terrain for breakable dams, channels, and lava flows.
+	</brief_description>
+	<description>
+		[HybridShallowWater3D] solves mass-conserving 2.5D pipe-model shallow water equations over a height grid synced with [HybridTerrain3D] or custom barriers, dynamically flowing water, lava, or mud down slopes and pushing registered [RigidBody3D] nodes.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="add_fluid_volume">
+			<return type="void" />
+			<param index="0" name="world_pos" type="Vector3" />
+			<param index="1" name="radius" type="float" />
+			<param index="2" name="depth" type="float" />
+			<description>
+				Injects fluid depth within [param radius] around [param world_pos].
+			</description>
+		</method>
+		<method name="clear_fluid">
+			<return type="void" />
+			<description>
+				Clears all fluid depth and fluxes to zero.
+			</description>
+		</method>
+		<method name="clear_pushed_bodies">
+			<return type="void" />
+			<description>
+				Unregisters all bodies receiving hydrodynamic push forces.
+			</description>
+		</method>
+		<method name="configure_grid">
+			<return type="void" />
+			<param index="0" name="width" type="int" />
+			<param index="1" name="height" type="int" />
+			<param index="2" name="world_size" type="Vector2" />
+			<description>
+				Allocates the 2.5D fluid simulation grid covering [param world_size] meters.
+			</description>
+		</method>
+		<method name="get_fluid_center_of_mass_xz" qualifiers="const">
+			<return type="Vector2" />
+			<description>
+				Returns the local XZ center of mass of all fluid currently on the grid.
+			</description>
+		</method>
+		<method name="get_fluid_depth_at" qualifiers="const">
+			<return type="float" />
+			<param index="0" name="world_pos" type="Vector3" />
+			<description>
+				Returns fluid column depth in meters at [param world_pos].
+			</description>
+		</method>
+		<method name="get_fluid_velocity_at" qualifiers="const">
+			<return type="Vector3" />
+			<param index="0" name="world_pos" type="Vector3" />
+			<description>
+				Returns horizontal fluid flow velocity vector at [param world_pos].
+			</description>
+		</method>
+		<method name="get_stats" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				Returns volume, max depth, wet cell count, finite state check, and last step ms.
+			</description>
+		</method>
+		<method name="get_total_volume" qualifiers="const">
+			<return type="float" />
+			<description>
+				Returns total fluid volume in cubic meters across the grid.
+			</description>
+		</method>
+		<method name="has_finite_state" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Returns [code]true[/code] if every cell depth is finite and non-negative.
+			</description>
+		</method>
+		<method name="load_terrain_heights">
+			<return type="bool" />
+			<param index="0" name="terrain_node" type="Node" />
+			<description>
+				Samples terrain elevations from [HybridTerrain3D] into the fluid bed.
+			</description>
+		</method>
+		<method name="register_pushed_body">
+			<return type="void" />
+			<param index="0" name="body" type="RigidBody3D" />
+			<description>
+				Registers a [RigidBody3D] to receive hydrodynamic drag/push forces from the flowing fluid.
+			</description>
+		</method>
+		<method name="set_bed_box">
+			<return type="void" />
+			<param index="0" name="min_xz" type="Vector2" />
+			<param index="1" name="max_xz" type="Vector2" />
+			<param index="2" name="height" type="float" />
+			<description>
+				Raises or lowers a rectangular region of the bed (useful for building or breaching dams).
+			</description>
+		</method>
+		<method name="set_sloped_bed">
+			<return type="void" />
+			<param index="0" name="slope_x" type="float" />
+			<param index="1" name="slope_z" type="float" />
+			<param index="2" name="base_y" type="float" default="0.0" />
+			<description>
+				Initializes the fluid bed to a linear slope.
+			</description>
+		</method>
+		<method name="step_fluid">
+			<return type="void" />
+			<param index="0" name="delta" type="float" />
+			<description>
+				Advances shallow water fluxes, depths, body pushes, and surface mesh by [param delta] seconds.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="auto_simulate" type="bool" setter="set_auto_simulate" getter="is_auto_simulating" default="true">
+			Automatically advances the fluid simulation every physics frame.
+		</member>
+		<member name="fluid_preset" type="int" setter="set_fluid_preset" getter="get_fluid_preset" enum="HybridShallowWater3D.FluidPreset" default="0">
+			Fluid viscosity and visual preset ([constant FLUID_WATER], [constant FLUID_LAVA], or [constant FLUID_MUD]).
+		</member>
+	</members>
+	<constants>
+		<constant name="FLUID_WATER" value="0" enum="FluidPreset">
+			Low-viscosity flowing water.
+		</constant>
+		<constant name="FLUID_LAVA" value="1" enum="FluidPreset">
+			High-viscosity glowing lava.
+		</constant>
+		<constant name="FLUID_MUD" value="2" enum="FluidPreset">
+			Medium-viscosity mud flow.
+		</constant>
+	</constants>
+</class>

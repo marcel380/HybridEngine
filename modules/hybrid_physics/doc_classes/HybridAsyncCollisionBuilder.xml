@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridAsyncCollisionBuilder" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Asynchronous off-thread Jolt collision shape builder for HeightMapShape3D and ConcavePolygonShape3D.
+	</brief_description>
+	<description>
+		[HybridAsyncCollisionBuilder] prepares heightmap arrays and filtered triangle soup on [WorkerThreadPool] threads and amortizes final shape registration onto [CollisionShape3D] nodes to eliminate streaming stutters.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="build_concave_async">
+			<return type="int" />
+			<param index="0" name="mesh" type="Mesh" />
+			<param index="1" name="target_collider" type="CollisionShape3D" default="null" />
+			<description>
+				Schedules asynchronous triangle filtering and [ConcavePolygonShape3D] creation, returning a request ID.
+			</description>
+		</method>
+		<method name="build_heightmap_async">
+			<return type="int" />
+			<param index="0" name="heightmap" type="Image" />
+			<param index="1" name="height_scale" type="float" default="1.0" />
+			<param index="2" name="height_offset" type="float" default="0.0" />
+			<param index="3" name="target_collider" type="CollisionShape3D" default="null" />
+			<description>
+				Schedules asynchronous [HeightMapShape3D] extraction on a worker thread, returning a request ID.
+			</description>
+		</method>
+		<method name="clear_completed">
+			<return type="void" />
+			<description>
+				Frees internal bookkeeping for already delivered requests.
+			</description>
+		</method>
+		<method name="get_stats">
+			<return type="Dictionary" />
+			<description>
+				Returns pending job count, total completed shapes, and last worker build time in ms.
+			</description>
+		</method>
+		<method name="is_ready">
+			<return type="bool" />
+			<param index="0" name="request_id" type="int" />
+			<description>
+				Returns [code]true[/code] once the worker thread finishes preparing [param request_id].
+			</description>
+		</method>
+		<method name="poll_completed">
+			<return type="int" />
+			<param index="0" name="max_per_frame" type="int" default="2" />
+			<description>
+				Finalizes and attaches up to [param max_per_frame] completed shapes on the main thread.
+			</description>
+		</method>
+		<method name="wait_for_shape">
+			<return type="Shape3D" />
+			<param index="0" name="request_id" type="int" />
+			<description>
+				Waits for [param request_id] to finish and returns the constructed [Shape3D].
+			</description>
+		</method>
+	</methods>
+	<signals>
+		<signal name="shape_ready">
+			<param index="0" name="request_id" type="int" />
+			<param index="1" name="shape" type="Shape3D" />
+			<description>
+				Emitted when an asynchronous shape has been finalized on the main thread.
+			</description>
+		</signal>
+	</signals>
+</class>

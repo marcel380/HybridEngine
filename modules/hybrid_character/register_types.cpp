@@ -31,6 +31,7 @@ void initialize_hybrid_character_module(ModuleInitializationLevel p_level) {
 #ifndef _3D_DISABLED
 	GDREGISTER_CLASS(HybridVRMImporter);
 	GDREGISTER_CLASS(HybridSpringBone3D);
+	GDREGISTER_CLASS(HybridSpringBoneManager);
 	GDREGISTER_CLASS(HybridRetargetPreset);
 	GDREGISTER_CLASS(HybridFullBodyIK3D);
 	GDREGISTER_CLASS(HybridMotionMatcher);

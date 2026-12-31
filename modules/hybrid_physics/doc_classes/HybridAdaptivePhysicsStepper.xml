@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridAdaptivePhysicsStepper" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Adaptive physics sub-stepper that temporarily increases substeps only during high-energy contacts.
+	</brief_description>
+	<description>
+		[HybridAdaptivePhysicsStepper] keeps baseline physics cost minimal during calm scenes and automatically ramps substeps when Voronoi destruction, high-speed vehicles, or heavy impacts exceed [member energy_threshold].
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="evaluate_bodies">
+			<return type="void" />
+			<param index="0" name="bodies" type="Array" />
+			<description>
+				Scans kinetic energy of [param bodies] and triggers substep boost if any exceeds [member energy_threshold].
+			</description>
+		</method>
+		<method name="get_current_substeps" qualifiers="const">
+			<return type="int" />
+			<description>
+				Returns the currently active substep count.
+			</description>
+		</method>
+		<method name="get_stats" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				Returns active substep count, boost state, peak energy seen, and activation count.
+			</description>
+		</method>
+		<method name="notify_high_energy_contact">
+			<return type="void" />
+			<param index="0" name="contact_energy" type="float" />
+			<description>
+				Notifies the stepper of a high-energy impact or explosion to trigger temporary substep boosting.
+			</description>
+		</method>
+		<method name="step_adaptive">
+			<return type="void" />
+			<param index="0" name="delta" type="float" />
+			<description>
+				Advances the boost cooldown timer and returns to [member base_substeps] once the scene settles.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="base_substeps" type="int" setter="set_base_substeps" getter="get_base_substeps" default="1">
+			Minimum substeps used during calm gameplay.
+		</member>
+		<member name="boost_substeps" type="int" setter="set_boost_substeps" getter="get_boost_substeps" default="4">
+			Temporarily boosted substeps applied during high-energy contacts.
+		</member>
+		<member name="enabled" type="bool" setter="set_enabled" getter="is_enabled" default="true">
+			Enables or disables adaptive physics sub-stepping.
+		</member>
+		<member name="energy_threshold" type="float" setter="set_energy_threshold" getter="get_energy_threshold" default="45.0">
+			Kinetic/impact energy threshold that triggers a substep boost.
+		</member>
+	</members>
+</class>

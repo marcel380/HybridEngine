@@ -21,6 +21,7 @@ def get_doc_classes():
         "HybridMotionMatcher",
         "HybridRetargetPreset",
         "HybridSpringBone3D",
+        "HybridSpringBoneManager",
         "HybridVRMImporter",
     ]
 

@@ -13,6 +13,8 @@
 #include "core/math/math_funcs.h"
 #include "core/object/class_db.h"
 #include "scene/3d/mesh_instance_3d.h"
+#include "scene/3d/physics/character_body_3d.h"
+#include "scene/3d/physics/rigid_body_3d.h"
 
 // ======================== HybridCloth3D (PBD) ========================
 
@@ -150,7 +152,54 @@ void HybridCloth3D::step_cloth(float p_delta) {
 			}
 		}
 	}
+
+	// T033: Bidirectional collision against CharacterBody3D & RigidBody3D with real reaction impulses.
+	last_reaction_impulse = Vector3();
+	if (is_inside_tree() && !dynamic_colliders.is_empty()) {
+		for (uint32_t ci = 0; ci < dynamic_colliders.size(); ci++) {
+			Node3D *body = Object::cast_to<Node3D>(ObjectDB::get_instance(dynamic_colliders[ci].body_id));
+			if (!body || !body->is_inside_tree()) {
+				continue;
+			}
+			const Vector3 center_local = to_local(body->get_global_position());
+			const float rad = dynamic_colliders[ci].radius;
+			Vector3 total_push_local;
+			int hits = 0;
+			for (uint32_t pi = 0; pi < particles.size(); pi++) {
+				if (particles[pi].pinned) {
+					continue;
+				}
+				Vector3 d = particles[pi].pos - center_local;
+				float dist = float(d.length());
+				if (dist < rad) {
+					Vector3 n = (dist > 1e-4f) ? (d / real_t(dist)) : Vector3(0, 1, 0);
+					float pen = rad - dist;
+					particles[pi].pos += n * real_t(pen);
+					total_push_local -= n * real_t(pen);
+					hits++;
+				}
+			}
+			if (hits > 0 && bidirectional_reaction > 0.0f) {
+				Vector3 world_imp = (get_global_transform().basis.xform(total_push_local / real_t(dt))) * real_t(bidirectional_reaction * 0.12f);
+				last_reaction_impulse += world_imp;
+				if (RigidBody3D *rb = Object::cast_to<RigidBody3D>(body)) {
+					rb->apply_central_impulse(world_imp);
+				} else if (CharacterBody3D *cb = Object::cast_to<CharacterBody3D>(body)) {
+					cb->set_velocity(cb->get_velocity() + world_imp * real_t(0.08f));
+				}
+			}
+		}
+	}
 	_update_mesh();
+}
+
+void HybridCloth3D::register_dynamic_collider(Node3D *p_body, float p_radius) {
+	ERR_FAIL_NULL(p_body);
+	dynamic_colliders.push_back({ p_body->get_instance_id(), MAX(0.05f, p_radius) });
+}
+
+void HybridCloth3D::clear_dynamic_colliders() {
+	dynamic_colliders.clear();
 }
 
 void HybridCloth3D::_notification(int p_what) {
@@ -204,6 +253,11 @@ void HybridCloth3D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_cloth_material", "material"), &HybridCloth3D::set_cloth_material);
 	ClassDB::bind_method(D_METHOD("get_cloth_material"), &HybridCloth3D::get_cloth_material);
 	ClassDB::bind_method(D_METHOD("set_particle_pinned", "x", "y", "pinned"), &HybridCloth3D::set_particle_pinned);
+	ClassDB::bind_method(D_METHOD("register_dynamic_collider", "body", "radius"), &HybridCloth3D::register_dynamic_collider, DEFVAL(0.5f));
+	ClassDB::bind_method(D_METHOD("clear_dynamic_colliders"), &HybridCloth3D::clear_dynamic_colliders);
+	ClassDB::bind_method(D_METHOD("set_bidirectional_reaction", "strength"), &HybridCloth3D::set_bidirectional_reaction);
+	ClassDB::bind_method(D_METHOD("get_bidirectional_reaction"), &HybridCloth3D::get_bidirectional_reaction);
+	ClassDB::bind_method(D_METHOD("get_last_reaction_impulse"), &HybridCloth3D::get_last_reaction_impulse);
 	ClassDB::bind_method(D_METHOD("step_cloth", "delta"), &HybridCloth3D::step_cloth);
 	ClassDB::bind_method(D_METHOD("get_particle_position", "index"), &HybridCloth3D::get_particle_position);
 	ClassDB::bind_method(D_METHOD("get_particle_count"), &HybridCloth3D::get_particle_count);
@@ -212,6 +266,7 @@ void HybridCloth3D::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::VECTOR2, "cloth_size"), "set_cloth_size", "get_cloth_size");
 	ADD_PROPERTY(PropertyInfo(Variant::VECTOR3, "wind_velocity"), "set_wind_velocity", "get_wind_velocity");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "cloth_material", PROPERTY_HINT_RESOURCE_TYPE, "Material"), "set_cloth_material", "get_cloth_material");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "bidirectional_reaction", PROPERTY_HINT_RANGE, "0.0,4.0,0.05"), "set_bidirectional_reaction", "get_bidirectional_reaction");
 }
 
 // ======================== HybridRope3D (PBD) ========================
@@ -287,6 +342,23 @@ void HybridRope3D::step_rope(float p_delta) {
 		nodes[i].pos += vel + Vector3(0.0f, -gravity * dt * dt, 0.0f);
 	}
 
+	// T033: Apply downward weight of suspended RigidBody3D payloads onto their attached rope nodes (bridge/crate sag!).
+	last_reaction_impulse = Vector3();
+	if (is_inside_tree()) {
+		for (uint32_t si = 0; si < suspended_bodies.size(); si++) {
+			int idx = suspended_bodies[si].node_index;
+			if (idx < 0 || idx >= int(nodes.size()) || nodes[uint32_t(idx)].pinned) {
+				continue;
+			}
+			if (RigidBody3D *rb = Object::cast_to<RigidBody3D>(ObjectDB::get_instance(suspended_bodies[si].body_id))) {
+				if (rb->is_inside_tree()) {
+					float m = CLAMP(float(rb->get_mass()), 0.2f, 50.0f);
+					nodes[uint32_t(idx)].pos += Vector3(0.0f, -gravity * MIN(m * 0.28f, 4.5f) * dt * dt, 0.0f);
+				}
+			}
+		}
+	}
+
 	for (int iter = 0; iter < solver_iterations; iter++) {
 		for (uint32_t i = 0; i + 1 < nodes.size(); i++) {
 			RopeNode &a = nodes[i];
@@ -307,7 +379,96 @@ void HybridRope3D::step_rope(float p_delta) {
 			}
 		}
 	}
+
+	// T033: Bidirectional coupling back onto suspended RigidBody3D payloads & dynamic colliders!
+	if (is_inside_tree()) {
+		for (uint32_t si = 0; si < suspended_bodies.size(); si++) {
+			int idx = suspended_bodies[si].node_index;
+			if (idx < 0 || idx >= int(nodes.size())) {
+				continue;
+			}
+			if (RigidBody3D *rb = Object::cast_to<RigidBody3D>(ObjectDB::get_instance(suspended_bodies[si].body_id))) {
+				if (!rb->is_inside_tree()) {
+					continue;
+				}
+				Vector3 anchor_world = to_global(nodes[uint32_t(idx)].pos);
+				Vector3 body_pos = rb->get_global_position();
+				Vector3 delta_w = anchor_world - body_pos;
+				float dist = float(delta_w.length());
+				float slack = suspended_bodies[si].cable_slack;
+				if (dist > slack + 1e-4f) {
+					Vector3 pull_dir = delta_w / real_t(dist);
+					float stretch = dist - slack;
+					// Restoring tension impulse pulling suspended body upward/inward toward the taut rope!
+					Vector3 tension_imp = pull_dir * real_t(stretch * float(rb->get_mass()) * 14.0f * bidirectional_reaction * dt);
+					// Also damp excess velocity moving away from anchor.
+					float away_v = float(rb->get_linear_velocity().dot(-pull_dir));
+					if (away_v > 0.0f) {
+						tension_imp += pull_dir * real_t(away_v * float(rb->get_mass()) * 0.45f * bidirectional_reaction);
+					}
+					rb->apply_central_impulse(tension_imp);
+					last_reaction_impulse += tension_imp;
+				}
+			}
+		}
+
+		for (uint32_t ci = 0; ci < dynamic_colliders.size(); ci++) {
+			Node3D *body = Object::cast_to<Node3D>(ObjectDB::get_instance(dynamic_colliders[ci].body_id));
+			if (!body || !body->is_inside_tree()) {
+				continue;
+			}
+			const Vector3 c_local = to_local(body->get_global_position());
+			const float rad = dynamic_colliders[ci].radius;
+			Vector3 push_sum;
+			int hits = 0;
+			for (uint32_t ni = 0; ni < nodes.size(); ni++) {
+				if (nodes[ni].pinned) {
+					continue;
+				}
+				Vector3 d = nodes[ni].pos - c_local;
+				float dist = float(d.length());
+				if (dist < rad) {
+					Vector3 n = (dist > 1e-4f) ? (d / real_t(dist)) : Vector3(0, 1, 0);
+					float pen = rad - dist;
+					nodes[ni].pos += n * real_t(pen);
+					push_sum -= n * real_t(pen);
+					hits++;
+				}
+			}
+			if (hits > 0 && bidirectional_reaction > 0.0f) {
+				Vector3 imp = get_global_transform().basis.xform(push_sum / real_t(dt)) * real_t(bidirectional_reaction * 0.15f);
+				last_reaction_impulse += imp;
+				if (RigidBody3D *rb = Object::cast_to<RigidBody3D>(body)) {
+					rb->apply_central_impulse(imp);
+				} else if (CharacterBody3D *cb = Object::cast_to<CharacterBody3D>(body)) {
+					cb->set_velocity(cb->get_velocity() + imp * real_t(0.08f));
+				}
+			}
+		}
+	}
 	_update_mesh();
+}
+
+void HybridRope3D::register_dynamic_collider(Node3D *p_body, float p_radius) {
+	ERR_FAIL_NULL(p_body);
+	dynamic_colliders.push_back({ p_body->get_instance_id(), MAX(0.05f, p_radius) });
+}
+
+void HybridRope3D::clear_dynamic_colliders() {
+	dynamic_colliders.clear();
+}
+
+void HybridRope3D::attach_body_to_node(int p_node_index, Node3D *p_body, float p_slack) {
+	ERR_FAIL_NULL(p_body);
+	if (nodes.is_empty()) {
+		_rebuild_rope();
+	}
+	int clamped = CLAMP(p_node_index, 0, int(nodes.size()) - 1);
+	suspended_bodies.push_back({ clamped, p_body->get_instance_id(), MAX(0.0f, p_slack) });
+}
+
+void HybridRope3D::clear_attached_bodies() {
+	suspended_bodies.clear();
 }
 
 void HybridRope3D::_notification(int p_what) {
@@ -349,6 +510,13 @@ void HybridRope3D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_start_anchor_path"), &HybridRope3D::get_start_anchor_path);
 	ClassDB::bind_method(D_METHOD("set_end_anchor_path", "path"), &HybridRope3D::set_end_anchor_path);
 	ClassDB::bind_method(D_METHOD("get_end_anchor_path"), &HybridRope3D::get_end_anchor_path);
+	ClassDB::bind_method(D_METHOD("register_dynamic_collider", "body", "radius"), &HybridRope3D::register_dynamic_collider, DEFVAL(0.45f));
+	ClassDB::bind_method(D_METHOD("clear_dynamic_colliders"), &HybridRope3D::clear_dynamic_colliders);
+	ClassDB::bind_method(D_METHOD("attach_body_to_node", "node_index", "body", "slack"), &HybridRope3D::attach_body_to_node, DEFVAL(0.0f));
+	ClassDB::bind_method(D_METHOD("clear_attached_bodies"), &HybridRope3D::clear_attached_bodies);
+	ClassDB::bind_method(D_METHOD("set_bidirectional_reaction", "strength"), &HybridRope3D::set_bidirectional_reaction);
+	ClassDB::bind_method(D_METHOD("get_bidirectional_reaction"), &HybridRope3D::get_bidirectional_reaction);
+	ClassDB::bind_method(D_METHOD("get_last_reaction_impulse"), &HybridRope3D::get_last_reaction_impulse);
 	ClassDB::bind_method(D_METHOD("step_rope", "delta"), &HybridRope3D::step_rope);
 	ClassDB::bind_method(D_METHOD("get_node_position", "index"), &HybridRope3D::get_node_position);
 	ClassDB::bind_method(D_METHOD("get_node_count"), &HybridRope3D::get_node_count);
@@ -358,6 +526,7 @@ void HybridRope3D::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "rope_length", PROPERTY_HINT_RANGE, "0.5,128.0,0.25,suffix:m"), "set_rope_length", "get_rope_length");
 	ADD_PROPERTY(PropertyInfo(Variant::NODE_PATH, "start_anchor_path", PROPERTY_HINT_NODE_PATH_VALID_TYPES, "Node3D"), "set_start_anchor_path", "get_start_anchor_path");
 	ADD_PROPERTY(PropertyInfo(Variant::NODE_PATH, "end_anchor_path", PROPERTY_HINT_NODE_PATH_VALID_TYPES, "Node3D"), "set_end_anchor_path", "get_end_anchor_path");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "bidirectional_reaction", PROPERTY_HINT_RANGE, "0.0,4.0,0.05"), "set_bidirectional_reaction", "get_bidirectional_reaction");
 }
 
 #endif // _3D_DISABLED

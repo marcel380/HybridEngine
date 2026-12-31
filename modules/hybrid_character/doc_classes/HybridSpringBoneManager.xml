@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridSpringBoneManager" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Contiguous SoA SIMD-friendly multithreaded batch simulator for dozens of HybridSpringBone3D chains.
+	</brief_description>
+	<description>
+		[HybridSpringBoneManager] packs active [HybridSpringBone3D] chains into contiguous Structure-of-Arrays buffers and steps them in parallel across [WorkerThreadPool], dramatically reducing CPU overhead when animating crowds of characters with secondary hair/cloth physics.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="add_synthetic_chain">
+			<return type="int" />
+			<param index="0" name="joint_count" type="int" default="8" />
+			<param index="1" name="root_pos" type="Vector3" default="Vector3(0, 0, 0)" />
+			<param index="2" name="bone_len" type="float" default="0.18" />
+			<param index="3" name="wind" type="Vector3" default="Vector3(3, 0, 1)" />
+			<description>
+				Adds a lightweight SoA spring chain directly into the batch buffer for crowd simulation or benchmarking.
+			</description>
+		</method>
+		<method name="clear_chains">
+			<return type="void" />
+			<description>
+				Unregisters all nodes and clears all SoA chain buffers.
+			</description>
+		</method>
+		<method name="collect_from_tree">
+			<return type="int" />
+			<param index="0" name="root" type="Node" />
+			<description>
+				Recursively discovers and registers all [HybridSpringBone3D] nodes under [param root].
+			</description>
+		</method>
+		<method name="get_stats" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				Returns chain count, total joint count, multithreaded flag, finite check, and last step time in ms.
+			</description>
+		</method>
+		<method name="has_all_finite_states" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Returns [code]true[/code] if every simulated joint coordinate across all chains is finite (zero NaN/Inf).
+			</description>
+		</method>
+		<method name="register_spring_bone">
+			<return type="void" />
+			<param index="0" name="spring_bone" type="HybridSpringBone3D" />
+			<description>
+				Registers a [HybridSpringBone3D] chain for batched parallel simulation.
+			</description>
+		</method>
+		<method name="step_all_chains">
+			<return type="void" />
+			<param index="0" name="delta" type="float" />
+			<description>
+				Steps all registered and synthetic chains in parallel across [WorkerThreadPool].
+			</description>
+		</method>
+		<method name="unregister_spring_bone">
+			<return type="void" />
+			<param index="0" name="spring_bone" type="HybridSpringBone3D" />
+			<description>
+				Removes [param spring_bone] from batched simulation.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="enabled" type="bool" setter="set_enabled" getter="is_enabled" default="true">
+			Enables or disables batched spring-bone simulation.
+		</member>
+		<member name="multithreaded" type="bool" setter="set_multithreaded" getter="is_multithreaded" default="true">
+			Dispatches chain batches in parallel over [WorkerThreadPool].
+		</member>
+	</members>
+</class>

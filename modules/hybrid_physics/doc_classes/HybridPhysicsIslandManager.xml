@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridPhysicsIslandManager" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Spatial physics island manager that hibernates distant RigidBody3D cells and restores velocities cleanly on return.
+	</brief_description>
+	<description>
+		[HybridPhysicsIslandManager] groups dynamic bodies into world cells synced with [HybridWorldStreamer3D]. Bodies outside [member active_radius_cells] are cleanly frozen with their linear and angular velocities saved, then seamlessly restored without penetration when re-entering active range.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="clear_bodies">
+			<return type="void" />
+			<description>
+				Unregisters all tracked rigid bodies.
+			</description>
+		</method>
+		<method name="get_stats" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				Returns counts of active and hibernated bodies along with current origin cell.
+			</description>
+		</method>
+		<method name="is_body_hibernated" qualifiers="const">
+			<return type="bool" />
+			<param index="0" name="body" type="RigidBody3D" />
+			<description>
+				Returns [code]true[/code] if [param body] is currently hibernated in an inactive island.
+			</description>
+		</method>
+		<method name="register_body">
+			<return type="void" />
+			<param index="0" name="body" type="RigidBody3D" />
+			<description>
+				Registers a [RigidBody3D] for spatial island hibernation management.
+			</description>
+		</method>
+		<method name="unregister_body">
+			<return type="void" />
+			<param index="0" name="body" type="RigidBody3D" />
+			<description>
+				Removes [param body] from spatial island tracking.
+			</description>
+		</method>
+		<method name="update_active_origin">
+			<return type="Dictionary" />
+			<param index="0" name="world_pos" type="Vector3" />
+			<description>
+				Updates the active physics center to [param world_pos], hibernating distant islands and waking nearby ones.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="active_radius_cells" type="int" setter="set_active_radius_cells" getter="get_active_radius_cells" default="2">
+			Chebyshev cell radius around the active origin that stays awake.
+		</member>
+		<member name="cell_size" type="float" setter="set_cell_size" getter="get_cell_size" default="64.0">
+			Width and depth of each spatial physics island cell in meters.
+		</member>
+	</members>
+</class>

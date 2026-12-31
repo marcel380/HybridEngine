@@ -12,8 +12,11 @@
 #ifndef _3D_DISABLED
 #include "hybrid_cloth_rope_3d.h"
 #include "hybrid_destructible_3d.h"
+#include "hybrid_jolt_systems.h"
 #include "hybrid_physics_tools.h"
+#include "hybrid_shallow_water_3d.h"
 #include "hybrid_vehicle_3d.h"
+#include "hybrid_voronoi_fracture.h"
 #endif // _3D_DISABLED
 
 #include "core/config/engine.h"
@@ -38,6 +41,12 @@ void initialize_hybrid_physics_module(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(HybridGravityVolume3D);
 	GDREGISTER_CLASS(HybridVHACDHelper);
 	GDREGISTER_CLASS(HybridPhysicsDebugger);
+	GDREGISTER_CLASS(HybridVoronoiFracturer);
+	GDREGISTER_CLASS(HybridShallowWater3D);
+	GDREGISTER_CLASS(HybridAsyncCollisionBuilder);
+	GDREGISTER_CLASS(HybridPhysicsIslandManager);
+	GDREGISTER_CLASS(HybridAdaptivePhysicsStepper);
+	GDREGISTER_CLASS(HybridPhysicsRecorder);
 #endif // _3D_DISABLED
 
 	hybrid_element_system_singleton = memnew(HybridElementSystem);

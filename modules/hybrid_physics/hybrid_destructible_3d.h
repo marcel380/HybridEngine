@@ -37,6 +37,12 @@ private:
 	float radial_impulse = 7.5f;
 	Vector3 object_extents = Vector3(1.2f, 1.2f, 1.2f);
 	Ref<Material> fragment_material;
+	Ref<Material> interior_material;
+	bool use_voronoi_fracture = true;
+	bool support_graph_enabled = false;
+	int voronoi_seed = 42;
+	float fracture_budget_ms = 2.0f;
+	Array prefractured_cells;
 	bool fractured = false;
 
 	static void _enforce_global_fragment_limit();
@@ -64,6 +70,24 @@ public:
 
 	void set_fragment_material(const Ref<Material> &p_mat) { fragment_material = p_mat; }
 	Ref<Material> get_fragment_material() const { return fragment_material; }
+
+	void set_interior_material(const Ref<Material> &p_mat) { interior_material = p_mat; }
+	Ref<Material> get_interior_material() const { return interior_material; }
+
+	void set_use_voronoi_fracture(bool p_use) { use_voronoi_fracture = p_use; }
+	bool is_using_voronoi_fracture() const { return use_voronoi_fracture; }
+
+	void set_support_graph_enabled(bool p_en) { support_graph_enabled = p_en; }
+	bool is_support_graph_enabled() const { return support_graph_enabled; }
+
+	void set_voronoi_seed(int p_seed) { voronoi_seed = p_seed; }
+	int get_voronoi_seed() const { return voronoi_seed; }
+
+	void set_fracture_budget_ms(float p_ms) { fracture_budget_ms = CLAMP(p_ms, 0.2f, 16.0f); }
+	float get_fracture_budget_ms() const { return fracture_budget_ms; }
+
+	Array prefracture();
+	Array get_prefractured_cells() const { return prefractured_cells; }
 
 	static void set_global_fragment_limit(int p_limit) { global_fragment_limit = CLAMP(p_limit, 4, 512); }
 	static int get_global_fragment_limit() { return global_fragment_limit; }

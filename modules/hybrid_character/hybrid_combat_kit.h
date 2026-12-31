@@ -29,7 +29,18 @@ private:
 	ObjectID owner_id;
 	HashSet<ObjectID> hit_targets_this_swing;
 
+	// T038: Continuous swept capsule / convex cast state to eliminate tunneling on fast swings.
+	bool swept_detection_enabled = true;
+	float sweep_radius = 0.08f;
+	Vector3 sweep_tip_offset = Vector3(0.0f, 0.0f, -1.0f);
+	Vector3 prev_base_pos;
+	Vector3 prev_tip_pos;
+	bool has_prev_sweep_pos = false;
+	int swept_hits_this_swing = 0;
+
 	void _on_area_entered(Area3D *p_area);
+	static bool _segment_intersects_aabb(const Vector3 &p_from, const Vector3 &p_to, const AABB &p_aabb);
+	static AABB _get_hurtbox_world_aabb(HybridHurtbox3D *p_hurtbox);
 
 protected:
 	void _notification(int p_what);
@@ -58,6 +69,16 @@ public:
 	void set_combat_owner(Node *p_owner);
 	bool try_hit_hurtbox(HybridHurtbox3D *p_hurtbox);
 	int get_swing_hit_count() const { return hit_targets_this_swing.size(); }
+
+	// T038: Continuous Swept Capsule / Convex Cast API.
+	void set_swept_detection_enabled(bool p_enabled) { swept_detection_enabled = p_enabled; }
+	bool is_swept_detection_enabled() const { return swept_detection_enabled; }
+	void set_sweep_radius(float p_radius) { sweep_radius = CLAMP(p_radius, 0.005f, 4.0f); }
+	float get_sweep_radius() const { return sweep_radius; }
+	void set_sweep_tip_offset(const Vector3 &p_offset) { sweep_tip_offset = p_offset; }
+	Vector3 get_sweep_tip_offset() const { return sweep_tip_offset; }
+	int perform_swept_check(const Vector3 &p_from_pos, const Vector3 &p_to_pos, float p_radius = -1.0f, const Array &p_hurtboxes = Array());
+	int get_swept_hit_count() const { return swept_hits_this_swing; }
 
 	HybridHitbox3D() = default;
 };
@@ -118,6 +139,7 @@ public:
 	bool can_chain_combo() const { return combo_window_remaining > 0.0f; }
 	bool is_cancel_window_open() const { return cancel_window_open && combo_window_remaining > 0.0f; }
 	int get_combo_step() const { return combo_step; }
+	static int swept_capsule_hit_check(HybridHitbox3D *p_hitbox, const Vector3 &p_from_pos, const Vector3 &p_to_pos, float p_radius = 0.08f, const Array &p_hurtboxes = Array());
 
 	HybridCombatKit() = default;
 };

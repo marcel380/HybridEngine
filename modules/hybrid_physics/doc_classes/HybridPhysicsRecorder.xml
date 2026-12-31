@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridPhysicsRecorder" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Physics debug recorder and deterministic replayer with JSON export/import for reproducing physics bugs.
+	</brief_description>
+	<description>
+		[HybridPhysicsRecorder] captures the initial transforms, velocities, and per-tick trajectories of tracked [RigidBody3D] nodes so developers can seek, replay, save, and share deterministic physics debugging sessions.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="clear_tracked_bodies">
+			<return type="void" />
+			<description>
+				Clears all tracked bodies.
+			</description>
+		</method>
+		<method name="get_playback_cursor" qualifiers="const">
+			<return type="int" />
+			<description>
+				Returns the current frame index during playback.
+			</description>
+		</method>
+		<method name="get_recorded_frame_count" qualifiers="const">
+			<return type="int" />
+			<description>
+				Returns the total number of recorded physics frames.
+			</description>
+		</method>
+		<method name="get_stats" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				Returns tracked body count, recorded frame count, and recording/playback state.
+			</description>
+		</method>
+		<method name="is_playing_back" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Returns [code]true[/code] while replaying a recorded capture.
+			</description>
+		</method>
+		<method name="is_recording" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Returns [code]true[/code] while actively recording frames.
+			</description>
+		</method>
+		<method name="load_recording_json">
+			<return type="int" enum="Error" />
+			<param index="0" name="path" type="String" />
+			<description>
+				Loads a previously exported JSON physics capture from [param path].
+			</description>
+		</method>
+		<method name="record_step">
+			<return type="void" />
+			<param index="0" name="delta" type="float" />
+			<param index="1" name="external_force" type="Vector3" default="Vector3(0, 0, 0)" />
+			<description>
+				Appends one physics frame snapshot for all tracked bodies.
+			</description>
+		</method>
+		<method name="save_recording_json" qualifiers="const">
+			<return type="int" enum="Error" />
+			<param index="0" name="path" type="String" />
+			<description>
+				Exports the recorded initial state and trajectory frames to a UTF-8 JSON file at [param path].
+			</description>
+		</method>
+		<method name="seek_frame">
+			<return type="bool" />
+			<param index="0" name="frame_index" type="int" />
+			<description>
+				Restores all tracked bodies to the exact transforms and velocities recorded at [param frame_index].
+			</description>
+		</method>
+		<method name="start_playback">
+			<return type="void" />
+			<description>
+				Resets tracked bodies to their recorded initial state and starts deterministic playback.
+			</description>
+		</method>
+		<method name="start_recording">
+			<return type="void" />
+			<description>
+				Snapshots the initial state of all tracked bodies and starts recording.
+			</description>
+		</method>
+		<method name="step_playback">
+			<return type="bool" />
+			<description>
+				Advances playback by one recorded frame.
+			</description>
+		</method>
+		<method name="stop_playback">
+			<return type="void" />
+			<description>
+				Stops playback immediately.
+			</description>
+		</method>
+		<method name="stop_recording">
+			<return type="void" />
+			<description>
+				Stops recording frames.
+			</description>
+		</method>
+		<method name="track_body">
+			<return type="void" />
+			<param index="0" name="body" type="RigidBody3D" />
+			<description>
+				Registers [param body] to be captured and replayed.
+			</description>
+		</method>
+	</methods>
+</class>

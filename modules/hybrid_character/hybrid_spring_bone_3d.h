@@ -9,13 +9,18 @@
 
 #ifndef _3D_DISABLED
 
+#include "core/object/worker_thread_pool.h"
 #include "core/templates/local_vector.h"
+#include "core/templates/vector.h"
+#include "core/variant/dictionary.h"
 #include "scene/3d/node_3d.h"
 
 class Skeleton3D;
+class HybridSpringBoneManager;
 
 class HybridSpringBone3D : public Node3D {
 	GDCLASS(HybridSpringBone3D, Node3D);
+	friend class HybridSpringBoneManager;
 
 private:
 	struct ChainJoint {
@@ -53,6 +58,7 @@ private:
 	Vector3 wind_velocity;
 	int substeps = 2;
 	float max_displacement = 2.0f;
+	bool managed_by_batch = false;
 
 	LocalVector<ChainJoint> joints;
 	LocalVector<SphereCollider> sphere_colliders;
@@ -103,6 +109,9 @@ public:
 	void set_substeps(int p_steps) { substeps = CLAMP(p_steps, 1, 8); }
 	int get_substeps() const { return substeps; }
 
+	void set_managed_by_batch(bool p_managed) { managed_by_batch = p_managed; }
+	bool is_managed_by_batch() const { return managed_by_batch; }
+
 	void add_sphere_collider(const NodePath &p_target, const Vector3 &p_offset, float p_radius);
 	void add_capsule_collider(const NodePath &p_target, const Vector3 &p_start, const Vector3 &p_end, float p_radius);
 	void clear_colliders();
@@ -114,6 +123,72 @@ public:
 	bool has_finite_state() const;
 
 	HybridSpringBone3D() = default;
+};
+
+// T034: Contiguous SoA SIMD-friendly multithreaded batch simulator for dozens of HybridSpringBone3D chains.
+class HybridSpringBoneManager : public Node3D {
+	GDCLASS(HybridSpringBoneManager, Node3D);
+
+private:
+	struct ChainSpan {
+		ObjectID node_id;
+		int offset = 0;
+		int count = 0;
+		float stiffness = 1.4f;
+		float drag = 0.35f;
+		Vector3 gravity_f = Vector3(0.0f, -5.886f, 0.0f);
+		Vector3 wind_f;
+		int substeps = 2;
+	};
+
+	struct SoABuffers {
+		Vector<float> cur_x, cur_y, cur_z;
+		Vector<float> prev_x, prev_y, prev_z;
+		Vector<float> head_x, head_y, head_z;
+		Vector<float> rest_x, rest_y, rest_z;
+		Vector<float> bone_len;
+	};
+
+	struct ParallelJobCtx {
+		SoABuffers *soa = nullptr;
+		const Vector<ChainSpan> *spans = nullptr;
+		float dt = 0.016f;
+	};
+
+	bool enabled = true;
+	bool multithreaded = true;
+	Vector<ObjectID> registered_nodes;
+	Vector<ChainSpan> spans;
+	SoABuffers soa;
+	double last_step_ms = 0.0;
+	int synthetic_chain_count = 0;
+
+	static void _step_chain_task(void *p_userdata, uint32_t p_chain_index);
+	void _sync_registered_nodes_in();
+	void _sync_registered_nodes_out();
+
+protected:
+	void _notification(int p_what);
+	static void _bind_methods();
+
+public:
+	void set_enabled(bool p_enabled) { enabled = p_enabled; }
+	bool is_enabled() const { return enabled; }
+
+	void set_multithreaded(bool p_mt) { multithreaded = p_mt; }
+	bool is_multithreaded() const { return multithreaded; }
+
+	void register_spring_bone(HybridSpringBone3D *p_bone);
+	void unregister_spring_bone(HybridSpringBone3D *p_bone);
+	int collect_from_tree(Node *p_root);
+	int add_synthetic_chain(int p_joint_count = 8, const Vector3 &p_root_pos = Vector3(), float p_bone_len = 0.18f, const Vector3 &p_wind = Vector3(3.0f, 0.0f, 1.0f));
+	void clear_chains();
+
+	void step_all_chains(float p_delta);
+	bool has_all_finite_states() const;
+	Dictionary get_stats() const;
+
+	HybridSpringBoneManager() = default;
 };
 
 #endif // _3D_DISABLED

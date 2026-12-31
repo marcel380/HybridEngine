@@ -8,16 +8,22 @@ def configure(env):
 
 def get_doc_classes():
     return [
+        "HybridAdaptivePhysicsStepper",
+        "HybridAsyncCollisionBuilder",
         "HybridCloth3D",
         "HybridDestructible3D",
         "HybridElementSystem",
         "HybridElementalBody",
         "HybridGravityVolume3D",
         "HybridPhysicsDebugger",
+        "HybridPhysicsIslandManager",
+        "HybridPhysicsRecorder",
         "HybridRope3D",
+        "HybridShallowWater3D",
         "HybridSmartCCD",
         "HybridVHACDHelper",
         "HybridVehicle3D",
+        "HybridVoronoiFracturer",
     ]
 
 
