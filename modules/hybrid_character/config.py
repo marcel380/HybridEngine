@@ -9,7 +9,9 @@ def configure(env):
 def get_doc_classes():
     return [
         "HybridActiveRagdoll3D",
+        "HybridAnimCompressor",
         "HybridAnimLayers",
+        "HybridAnimStreamer",
         "HybridCameraRig3D",
         "HybridCombatKit",
         "HybridCutsceneDirector",
@@ -19,7 +21,9 @@ def get_doc_classes():
         "HybridHurtbox3D",
         "HybridLocomotionController3D",
         "HybridMotionMatcher",
+        "HybridPoseCorrective3D",
         "HybridRetargetPreset",
+        "HybridRuntimeRetargeter",
         "HybridSpringBone3D",
         "HybridSpringBoneManager",
         "HybridVRMImporter",

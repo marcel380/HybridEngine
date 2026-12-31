@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridGuidedTour" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Optional, dismissible 2-minute guided tours for HybridWorldStudio, HybridDialogueGraph, and HybridDoctor.
+	</brief_description>
+	<description>
+		[HybridGuidedTour] stores concise 3-step onboarding walkthroughs and persists per-tool "Do not show again" preferences cleanly in a lightweight config file.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="dismiss_tour" qualifiers="static">
+			<return type="int" enum="Error" />
+			<param index="0" name="topic" type="String" />
+			<param index="1" name="dont_show_again" type="bool" default="true" />
+			<param index="2" name="prefs_path" type="String" default="&quot;user://hybrid_tours_prefs.cfg&quot;" />
+			<description>
+				Dismisses the guided tour for [param topic] and optionally persists the "Do not show again" preference.
+			</description>
+		</method>
+		<method name="get_available_tours" qualifiers="static">
+			<return type="PackedStringArray" />
+			<description>
+				Returns all supported guided tour topics.
+			</description>
+		</method>
+		<method name="get_tour" qualifiers="static">
+			<return type="Dictionary" />
+			<param index="0" name="topic" type="String" />
+			<description>
+				Returns the title, duration, and concise steps for [param topic].
+			</description>
+		</method>
+		<method name="reset_all_tours" qualifiers="static">
+			<return type="int" enum="Error" />
+			<param index="0" name="prefs_path" type="String" default="&quot;user://hybrid_tours_prefs.cfg&quot;" />
+			<description>
+				Clears all dismissed flags so tours can be viewed again.
+			</description>
+		</method>
+		<method name="should_show_tour" qualifiers="static">
+			<return type="bool" />
+			<param index="0" name="topic" type="String" />
+			<param index="1" name="prefs_path" type="String" default="&quot;user://hybrid_tours_prefs.cfg&quot;" />
+			<description>
+				Returns [code]true[/code] if the tour for [param topic] has not been permanently dismissed.
+			</description>
+		</method>
+	</methods>
+</class>

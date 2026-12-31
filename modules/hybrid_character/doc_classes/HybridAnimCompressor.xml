@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridAnimCompressor" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Animation track compressor using Smallest-Three 48-bit quaternion quantization and keyframe pruning.
+	</brief_description>
+	<description>
+		[HybridAnimCompressor] packs rotation tracks into 48 bits per quaternion (2-bit largest component index + three 15-bit signed normalized components) and removes redundant collinear keyframes within configurable angular and positional tolerances, typically saving 50-75% memory with sub-0.1 degree error.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="compress_animation" qualifiers="static">
+			<return type="Dictionary" />
+			<param index="0" name="animation" type="Animation" />
+			<param index="1" name="rot_tolerance_deg" type="float" default="0.25" />
+			<param index="2" name="pos_tolerance" type="float" default="0.002" />
+			<description>
+				Compresses rotation and position tracks of [param animation], returning raw/compressed byte sizes, exact savings percentage, max angular error, and compressed track data.
+			</description>
+		</method>
+		<method name="decompress_animation" qualifiers="static">
+			<return type="Animation" />
+			<param index="0" name="compressed" type="Dictionary" />
+			<description>
+				Reconstructs a playable [Animation] resource from a compressed dictionary produced by [method compress_animation].
+			</description>
+		</method>
+		<method name="pack_quaternion_48" qualifiers="static">
+			<return type="PackedByteArray" />
+			<param index="0" name="quaternion" type="Quaternion" />
+			<description>
+				Packs a unit [Quaternion] into 6 bytes (48 bits) using Smallest-Three encoding.
+			</description>
+		</method>
+		<method name="unpack_quaternion_48" qualifiers="static">
+			<return type="Quaternion" />
+			<param index="0" name="bytes" type="PackedByteArray" />
+			<param index="1" name="byte_offset" type="int" default="0" />
+			<description>
+				Unpacks a 48-bit Smallest-Three quaternion starting at [param byte_offset].
+			</description>
+		</method>
+	</methods>
+</class>

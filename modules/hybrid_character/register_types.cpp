@@ -9,6 +9,7 @@
 
 #ifndef _3D_DISABLED
 #include "hybrid_active_ragdoll_3d.h"
+#include "hybrid_anim_advanced.h"
 #include "hybrid_anim_layers.h"
 #include "hybrid_camera_rig_3d.h"
 #include "hybrid_combat_kit.h"
@@ -44,6 +45,10 @@ void initialize_hybrid_character_module(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(HybridHurtbox3D);
 	GDREGISTER_CLASS(HybridCombatKit);
 	GDREGISTER_CLASS(HybridCutsceneDirector);
+	GDREGISTER_CLASS(HybridRuntimeRetargeter);
+	GDREGISTER_CLASS(HybridPoseCorrective3D);
+	GDREGISTER_CLASS(HybridAnimCompressor);
+	GDREGISTER_CLASS(HybridAnimStreamer);
 #endif // _3D_DISABLED
 }
 

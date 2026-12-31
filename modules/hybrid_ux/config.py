@@ -50,6 +50,11 @@ def get_doc_classes():
         "HybridCookbookRecipes",
         "HybridGPUBudgetGuide",
         "HybridShaderCookbook",
+        "HybridSandboxLauncher",
+        "HybridMultilingualTooltips",
+        "HybridGameWikiExporter",
+        "HybridUIAccessibilityAudit",
+        "HybridGuidedTour",
     ]
 
 

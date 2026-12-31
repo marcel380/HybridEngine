@@ -50,7 +50,7 @@ bool HybridFullBodyIK3D::_raycast_foot(const Vector3 &p_foot_world, Vector3 &r_h
 	return false;
 }
 
-bool HybridFullBodyIK3D::_solve_two_bone_ik(Skeleton3D *p_skel, int p_root, int p_mid, int p_end, const Vector3 &p_target_world, const Vector3 &p_pole_hint_local) {
+bool HybridFullBodyIK3D::_solve_two_bone_ik(Skeleton3D *p_skel, int p_root, int p_mid, int p_end, const Vector3 &p_target_world, const Vector3 &p_pole_hint_local, float p_min_bend_deg, float p_max_bend_deg, float *r_solved_bend_deg) {
 	if (!p_skel || p_root < 0 || p_mid < 0 || p_end < 0) {
 		return false;
 	}
@@ -69,12 +69,31 @@ bool HybridFullBodyIK3D::_solve_two_bone_ik(Skeleton3D *p_skel, int p_root, int 
 	real_t len1 = MAX(real_t(0.01), a.distance_to(b));
 	real_t len2 = MAX(real_t(0.01), b.distance_to(c));
 	Vector3 at = target - a;
-	real_t dist = CLAMP(at.length(), Math::abs(len1 - len2) + real_t(0.005), len1 + len2 - real_t(0.005));
+	// T042: Enforce anatomical hinge min/max bend angle limits via exact law-of-cosines distance clamping!
+	real_t min_dist = Math::abs(len1 - len2) + real_t(0.005);
+	real_t max_dist = len1 + len2 - real_t(0.005);
+	if (anatomical_limits_enabled) {
+		float max_int_rad = Math::deg_to_rad(180.0f - CLAMP(p_min_bend_deg, 0.5f, 175.0f));
+		float min_int_rad = Math::deg_to_rad(180.0f - CLAMP(p_max_bend_deg, 1.0f, 178.0f));
+		real_t d_from_min_bend = Math::sqrt(MAX(real_t(1e-6), len1 * len1 + len2 * len2 - real_t(2.0) * len1 * len2 * Math::cos(real_t(max_int_rad))));
+		real_t d_from_max_bend = Math::sqrt(MAX(real_t(1e-6), len1 * len1 + len2 * len2 - real_t(2.0) * len1 * len2 * Math::cos(real_t(min_int_rad))));
+		min_dist = MAX(min_dist, d_from_max_bend);
+		max_dist = MIN(max_dist, d_from_min_bend);
+		if (min_dist > max_dist) {
+			min_dist = max_dist;
+		}
+	}
+	real_t dist = CLAMP(at.length(), min_dist, max_dist);
 	Vector3 dir = at.length_squared() > real_t(1e-6) ? at.normalized() : Vector3(0, -1, 0);
 
 	// Law of cosines for exact analytical knee/elbow bend angle.
 	real_t cos_a = CLAMP((len1 * len1 + dist * dist - len2 * len2) / (real_t(2.0) * len1 * dist), real_t(-1.0), real_t(1.0));
 	real_t ang_a = Math::acos(cos_a);
+	real_t cos_mid = CLAMP((len1 * len1 + len2 * len2 - dist * dist) / (real_t(2.0) * len1 * len2), real_t(-1.0), real_t(1.0));
+	float bend_deg = CLAMP(180.0f - Math::rad_to_deg(float(Math::acos(cos_mid))), p_min_bend_deg, p_max_bend_deg);
+	if (r_solved_bend_deg) {
+		*r_solved_bend_deg = bend_deg;
+	}
 
 	Vector3 bend_axis = dir.cross(p_pole_hint_local);
 	if (bend_axis.length_squared() < real_t(1e-6)) {
@@ -85,7 +104,8 @@ bool HybridFullBodyIK3D::_solve_two_bone_ik(Skeleton3D *p_skel, int p_root, int 
 
 	Vector3 upper_dir = dir.rotated(bend_axis, ang_a).normalized();
 	Vector3 new_mid = a + upper_dir * len1;
-	Vector3 lower_dir = (target - new_mid);
+	Vector3 clamped_target = a + dir * dist;
+	Vector3 lower_dir = (clamped_target - new_mid);
 	if (lower_dir.length_squared() > real_t(1e-6)) {
 		lower_dir.normalize();
 	} else {
@@ -163,19 +183,33 @@ void HybridFullBodyIK3D::solve_ik(float p_delta) {
 			skel->set_bone_global_pose(i_hips, hp);
 		}
 		if (hit_l && i_lu >= 0 && i_ll >= 0 && i_lf >= 0) {
-			_solve_two_bone_ik(skel, i_lu, i_ll, i_lf, l_pos + Vector3(0, foot_offset_y, 0), Vector3(0, 0, 1));
+			_solve_two_bone_ik(skel, i_lu, i_ll, i_lf, l_pos + Vector3(0, foot_offset_y, 0), Vector3(0, 0, 1), knee_min_bend_deg, knee_max_bend_deg, &last_left_knee_deg);
 		}
 		if (hit_r && i_ru >= 0 && i_rl >= 0 && i_rf >= 0) {
-			_solve_two_bone_ik(skel, i_ru, i_rl, i_rf, r_pos + Vector3(0, foot_offset_y, 0), Vector3(0, 0, 1));
+			_solve_two_bone_ik(skel, i_ru, i_rl, i_rf, r_pos + Vector3(0, foot_offset_y, 0), Vector3(0, 0, 1), knee_min_bend_deg, knee_max_bend_deg, &last_right_knee_deg);
+		}
+
+		// T042: Smooth spine counter-tilt compensation on slopes & stairs.
+		if ((hit_l || hit_r) && spine_slope_compensation > 0.001f) {
+			Vector3 avg_n = ((hit_l ? l_n : Vector3(0, 1, 0)) + (hit_r ? r_n : Vector3(0, 1, 0))).normalized();
+			float slope_deg = Math::rad_to_deg(Math::acos(CLAMP(float(avg_n.y), 0.0f, 1.0f)));
+			float target_spine = CLAMP(slope_deg * spine_slope_compensation, -18.0f, 18.0f);
+			last_spine_pitch_deg = Math::lerp(last_spine_pitch_deg, target_spine, blend);
+			int i_spine = skel->find_bone(spine_bone);
+			if (i_spine >= 0) {
+				Transform3D sp = skel->get_bone_global_pose(i_spine);
+				sp.basis = Basis(Vector3(1, 0, 0), Math::deg_to_rad(last_spine_pitch_deg)) * sp.basis;
+				skel->set_bone_global_pose(i_spine, sp);
+			}
 		}
 	}
 
-	// 2. Hand IK (ledge grab / 2-handed grip).
+	// 2. Hand IK (ledge grab / 2-handed grip) with anatomical elbow hinge constraints.
 	if (left_hand_ik_enabled) {
-		_solve_two_bone_ik(skel, skel->find_bone(left_upper_arm), skel->find_bone(left_lower_arm), skel->find_bone(left_hand), left_hand_target, Vector3(0, 0, -1));
+		_solve_two_bone_ik(skel, skel->find_bone(left_upper_arm), skel->find_bone(left_lower_arm), skel->find_bone(left_hand), left_hand_target, Vector3(0, 0, -1), elbow_min_bend_deg, elbow_max_bend_deg, &last_left_elbow_deg);
 	}
 	if (right_hand_ik_enabled) {
-		_solve_two_bone_ik(skel, skel->find_bone(right_upper_arm), skel->find_bone(right_lower_arm), skel->find_bone(right_hand), right_hand_target, Vector3(0, 0, -1));
+		_solve_two_bone_ik(skel, skel->find_bone(right_upper_arm), skel->find_bone(right_lower_arm), skel->find_bone(right_hand), right_hand_target, Vector3(0, 0, -1), elbow_min_bend_deg, elbow_max_bend_deg, &last_right_elbow_deg);
 	}
 
 	// 3. Look-At IK with soft yaw/pitch clamping.
@@ -236,6 +270,36 @@ void HybridFullBodyIK3D::set_look_at_limits(float p_max_yaw_deg, float p_max_pit
 	look_at_max_pitch_deg = CLAMP(p_max_pitch_deg, 5.0f, 85.0f);
 }
 
+void HybridFullBodyIK3D::set_knee_limits_deg(float p_min_deg, float p_max_deg) {
+	knee_min_bend_deg = CLAMP(p_min_deg, 0.5f, 90.0f);
+	knee_max_bend_deg = CLAMP(p_max_deg, knee_min_bend_deg + 5.0f, 165.0f);
+}
+
+void HybridFullBodyIK3D::set_elbow_limits_deg(float p_min_deg, float p_max_deg) {
+	elbow_min_bend_deg = CLAMP(p_min_deg, 0.5f, 90.0f);
+	elbow_max_bend_deg = CLAMP(p_max_deg, elbow_min_bend_deg + 5.0f, 165.0f);
+}
+
+float HybridFullBodyIK3D::clamp_joint_angle_deg(const String &p_joint_type, float p_angle_deg) const {
+	String jt = p_joint_type.strip_edges().to_lower();
+	if (jt == "knee") {
+		return CLAMP(p_angle_deg, knee_min_bend_deg, knee_max_bend_deg);
+	}
+	if (jt == "elbow") {
+		return CLAMP(p_angle_deg, elbow_min_bend_deg, elbow_max_bend_deg);
+	}
+	if (jt == "shoulder") {
+		return CLAMP(p_angle_deg, -shoulder_max_swing_deg, shoulder_max_swing_deg);
+	}
+	if (jt == "neck_yaw") {
+		return CLAMP(p_angle_deg, -look_at_max_yaw_deg, look_at_max_yaw_deg);
+	}
+	if (jt == "neck_pitch") {
+		return CLAMP(p_angle_deg, -look_at_max_pitch_deg, look_at_max_pitch_deg);
+	}
+	return p_angle_deg;
+}
+
 void HybridFullBodyIK3D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_enabled", "enabled"), &HybridFullBodyIK3D::set_enabled);
 	ClassDB::bind_method(D_METHOD("is_enabled"), &HybridFullBodyIK3D::is_enabled);
@@ -252,12 +316,24 @@ void HybridFullBodyIK3D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_pelvis_offset"), &HybridFullBodyIK3D::get_pelvis_offset);
 	ClassDB::bind_method(D_METHOD("get_last_look_angles_deg"), &HybridFullBodyIK3D::get_last_look_angles_deg);
 	ClassDB::bind_method(D_METHOD("get_last_foot_heights"), &HybridFullBodyIK3D::get_last_foot_heights);
+	ClassDB::bind_method(D_METHOD("set_anatomical_limits_enabled", "enabled"), &HybridFullBodyIK3D::set_anatomical_limits_enabled);
+	ClassDB::bind_method(D_METHOD("is_anatomical_limits_enabled"), &HybridFullBodyIK3D::is_anatomical_limits_enabled);
+	ClassDB::bind_method(D_METHOD("set_knee_limits_deg", "min_deg", "max_deg"), &HybridFullBodyIK3D::set_knee_limits_deg);
+	ClassDB::bind_method(D_METHOD("set_elbow_limits_deg", "min_deg", "max_deg"), &HybridFullBodyIK3D::set_elbow_limits_deg);
+	ClassDB::bind_method(D_METHOD("set_spine_slope_compensation", "weight"), &HybridFullBodyIK3D::set_spine_slope_compensation);
+	ClassDB::bind_method(D_METHOD("get_spine_slope_compensation"), &HybridFullBodyIK3D::get_spine_slope_compensation);
+	ClassDB::bind_method(D_METHOD("clamp_joint_angle_deg", "joint_type", "angle_deg"), &HybridFullBodyIK3D::clamp_joint_angle_deg);
+	ClassDB::bind_method(D_METHOD("get_last_knee_angles_deg"), &HybridFullBodyIK3D::get_last_knee_angles_deg);
+	ClassDB::bind_method(D_METHOD("get_last_elbow_angles_deg"), &HybridFullBodyIK3D::get_last_elbow_angles_deg);
+	ClassDB::bind_method(D_METHOD("get_last_spine_pitch_deg"), &HybridFullBodyIK3D::get_last_spine_pitch_deg);
 	ClassDB::bind_method(D_METHOD("solve_ik", "delta"), &HybridFullBodyIK3D::solve_ik);
 
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "enabled"), "set_enabled", "is_enabled");
 	ADD_PROPERTY(PropertyInfo(Variant::NODE_PATH, "skeleton_path", PROPERTY_HINT_NODE_PATH_VALID_TYPES, "Skeleton3D"), "set_skeleton_path", "get_skeleton_path");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "foot_ik_enabled"), "set_foot_ik_enabled", "is_foot_ik_enabled");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "foot_collision_mask", PROPERTY_HINT_LAYERS_3D_PHYSICS), "set_foot_collision_mask", "get_foot_collision_mask");
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "anatomical_limits_enabled"), "set_anatomical_limits_enabled", "is_anatomical_limits_enabled");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "spine_slope_compensation", PROPERTY_HINT_RANGE, "0.0,1.0,0.05"), "set_spine_slope_compensation", "get_spine_slope_compensation");
 }
 
 #endif // _3D_DISABLED

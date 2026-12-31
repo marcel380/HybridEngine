@@ -34,11 +34,29 @@ private:
 	float blink_phase = 0.0f;
 	bool blinking = false;
 
-	// Lip-Sync visemes (A/E/I/O/U).
+	// Lip-Sync visemes (T047: 8 phonetic groups: aa, ee, ih, oh, ou, mbp, fv, st + baked track).
 	bool lip_sync_enabled = true;
 	int audio_bus_index = 0;
 	float lip_sync_gain = 4.5f;
-	float viseme_weights[5] = {}; // 0=aa, 1=ee, 2=ih, 3=oh, 4=ou
+	float coarticulation_smooth = 0.42f;
+	float viseme_weights[8] = {}; // 0=aa, 1=ee, 2=ih, 3=oh, 4=ou, 5=mbp, 6=fv, 7=st
+	Array baked_viseme_track;
+	float baked_track_fps = 30.0f;
+	float baked_track_time = 0.0f;
+	bool playing_baked_track = false;
+
+	// T048: Micro-saccadic eye movement, gaze tracking & contextual reflex blink on rapid head turn.
+	bool eye_saccades_enabled = true;
+	float saccade_timer = 0.6f;
+	Vector2 eye_angles_deg;
+	Vector2 eye_target_deg;
+	Vector2 saccade_offset_deg;
+	bool has_gaze_target = false;
+	Vector3 gaze_world_target;
+	float reflex_blink_deg_per_sec = 140.0f;
+	Vector3 prev_head_euler_deg;
+	bool head_rot_initialized = false;
+	int reflex_blink_count = 0;
 
 	HashMap<StringName, ExprTrack> expressions;
 	uint64_t rng_state = 987654321ULL;
@@ -70,7 +88,20 @@ public:
 	void clear_expressions();
 
 	void update_lip_sync_from_envelope(float p_rms, float p_low_band = 0.3f, float p_mid_band = 0.5f, float p_high_band = 0.2f);
+	Dictionary analyze_pcm_frame(const PackedFloat32Array &p_samples, float p_sample_rate = 44100.0f);
+	Array bake_viseme_track(const PackedFloat32Array &p_pcm, float p_sample_rate = 44100.0f, float p_fps = 30.0f);
+	void play_baked_viseme_track(const Array &p_track, float p_fps = 30.0f);
 	Dictionary get_viseme_weights() const;
+
+	// T048: Eye micro-saccades & contextual reflex blink API.
+	void set_eye_saccades_enabled(bool p_en) { eye_saccades_enabled = p_en; }
+	bool is_eye_saccades_enabled() const { return eye_saccades_enabled; }
+	void set_gaze_target(bool p_enabled, const Vector3 &p_world_target = Vector3());
+	void update_head_rotation(const Vector3 &p_head_euler_deg, float p_delta);
+	Vector2 get_eye_angles_deg() const { return eye_angles_deg; }
+	bool is_blinking() const { return blinking; }
+	int get_reflex_blink_count() const { return reflex_blink_count; }
+
 	void step_facial(float p_delta);
 
 	HybridFacialController3D();

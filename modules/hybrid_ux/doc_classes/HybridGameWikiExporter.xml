@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridGameWikiExporter" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Automatic Markdown game wiki exporter reading input actions, data tables, quests, and abilities.
+	</brief_description>
+	<description>
+		[HybridGameWikiExporter] scans a project directory and optional runtime metadata to export a clean, structured Markdown wiki covering controls, [HybridDataTable] CSVs, [HybridQuestManager] quests, and [HybridAbilitySystem] abilities.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="export_wiki_markdown" qualifiers="static">
+			<return type="Dictionary" />
+			<param index="0" name="project_dir" type="String" />
+			<param index="1" name="output_md_path" type="String" />
+			<param index="2" name="extra_context" type="Dictionary" default="{}" />
+			<description>
+				Generates a clean Markdown wiki at [param output_md_path] and returns summary counts.
+			</description>
+		</method>
+	</methods>
+</class>

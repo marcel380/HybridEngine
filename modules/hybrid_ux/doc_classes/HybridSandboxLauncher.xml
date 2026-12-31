@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridSandboxLauncher" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Creates disposable temporary sandbox projects preconfigured for safe experimentation with Hybrid* nodes.
+	</brief_description>
+	<description>
+		[HybridSandboxLauncher] scaffolds an isolated throwaway project with [code]project.godot[/code] and a runnable sample scene inside a temporary folder so developers can experiment without risking changes to their main project.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="create_temp_sandbox_project" qualifiers="static">
+			<return type="Dictionary" />
+			<param index="0" name="topic" type="String" default="&quot;Water&quot;" />
+			<param index="1" name="base_dir" type="String" default="&quot;&quot;" />
+			<description>
+				Creates a temporary preconfigured project for [param topic] and returns paths to [code]project_dir[/code], [code]project_godot[/code], and [code]main_scene[/code].
+			</description>
+		</method>
+	</methods>
+</class>

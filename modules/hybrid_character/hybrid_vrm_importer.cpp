@@ -49,6 +49,101 @@ static void collect_meshes_vrm(Node *p_node, Vector<MeshInstance3D *> &r_out) {
 
 } // namespace hybrid_vrm_detail
 
+Dictionary HybridVRMImporter::parse_vrm_json(const Dictionary &p_gltf) {
+	Dictionary out;
+	out["ok"] = false;
+	out["vrm_version"] = "unknown";
+
+	Dictionary exts = p_gltf.get("extensions", Dictionary());
+	Array gltf_nodes = p_gltf.get("nodes", Array());
+	Array node_constraints;
+	Array spring_colliders;
+	Array first_person_annotations;
+	Dictionary vrm1_expressions;
+
+	if (exts.has("VRMC_vrm")) {
+		out["vrm_version"] = "1.0";
+		Dictionary vrm1 = exts["VRMC_vrm"];
+		out["vrm_ext"] = vrm1;
+
+		// Parse VRMC_vrm firstPerson mesh annotations.
+		if (vrm1.has("firstPerson")) {
+			Dictionary fp = vrm1["firstPerson"];
+			first_person_annotations = fp.get("meshAnnotations", Array());
+		}
+
+		// Parse VRMC_vrm standard expression preset table.
+		if (vrm1.has("expressions")) {
+			Dictionary exprs = vrm1["expressions"];
+			Dictionary presets = exprs.get("preset", Dictionary());
+			Array pkeys = presets.keys();
+			for (int i = 0; i < pkeys.size(); i++) {
+				vrm1_expressions[String(pkeys[i])] = presets[pkeys[i]];
+			}
+		}
+
+		// Parse VRMC_springBone colliders (sphere, capsule, plane) & colliderGroups.
+		if (exts.has("VRMC_springBone")) {
+			Dictionary sb1 = exts["VRMC_springBone"];
+			out["spring_bone_ext"] = sb1;
+			Array cols = sb1.get("colliders", Array());
+			for (int i = 0; i < cols.size(); i++) {
+				Dictionary cd = cols[i];
+				Dictionary shape = cd.get("shape", Dictionary());
+				Dictionary parsed_col;
+				parsed_col["node"] = int(cd.get("node", -1));
+				if (shape.has("sphere")) {
+					parsed_col["type"] = "sphere";
+					parsed_col["params"] = shape["sphere"];
+				} else if (shape.has("capsule")) {
+					parsed_col["type"] = "capsule";
+					parsed_col["params"] = shape["capsule"];
+				} else if (shape.has("plane")) {
+					parsed_col["type"] = "plane";
+					parsed_col["params"] = shape["plane"];
+				}
+				spring_colliders.push_back(parsed_col);
+			}
+		}
+	} else if (exts.has("VRM")) {
+		out["vrm_version"] = "0.x";
+		out["vrm_ext"] = exts["VRM"];
+	}
+
+	// Parse VRMC_node_constraint across all glTF nodes (aim / roll / rotation).
+	for (int i = 0; i < gltf_nodes.size(); i++) {
+		Dictionary nd = gltf_nodes[i];
+		Dictionary nexts = nd.get("extensions", Dictionary());
+		if (nexts.has("VRMC_node_constraint")) {
+			Dictionary nce = nexts["VRMC_node_constraint"];
+			Dictionary con = nce.get("constraint", Dictionary());
+			Dictionary item;
+			item["target_node"] = i;
+			item["target_name"] = String(nd.get("name", ""));
+			if (con.has("aim")) {
+				item["type"] = "aim";
+				item["spec"] = con["aim"];
+			} else if (con.has("roll")) {
+				item["type"] = "roll";
+				item["spec"] = con["roll"];
+			} else if (con.has("rotation")) {
+				item["type"] = "rotation";
+				item["spec"] = con["rotation"];
+			}
+			node_constraints.push_back(item);
+		}
+	}
+
+	out["nodes"] = gltf_nodes;
+	out["materials"] = p_gltf.get("materials", Array());
+	out["spring_colliders"] = spring_colliders;
+	out["node_constraints"] = node_constraints;
+	out["first_person_annotations"] = first_person_annotations;
+	out["vrm1_expressions"] = vrm1_expressions;
+	out["ok"] = true;
+	return out;
+}
+
 Dictionary HybridVRMImporter::parse_vrm_metadata(const String &p_vrm_path) {
 	Dictionary out;
 	out["ok"] = false;
@@ -65,7 +160,6 @@ Dictionary HybridVRMImporter::parse_vrm_metadata(const String &p_vrm_path) {
 	uint32_t total_len = f->get_32();
 	(void)version;
 	(void)total_len;
-	// GLB magic = 0x46546C67 ("glTF").
 	ERR_FAIL_COND_V_MSG(magic != 0x46546C67u, out, "HybridVRMImporter: file is not a valid GLB/VRM container.");
 
 	uint32_t json_len = f->get_32();
@@ -77,22 +171,50 @@ Dictionary HybridVRMImporter::parse_vrm_metadata(const String &p_vrm_path) {
 	Variant parsed = JSON::parse_string(json_str);
 	ERR_FAIL_COND_V_MSG(parsed.get_type() != Variant::DICTIONARY, out, "HybridVRMImporter: invalid glTF/VRM JSON.");
 
-	Dictionary gltf = parsed;
-	Dictionary exts = gltf.get("extensions", Dictionary());
-	if (exts.has("VRMC_vrm")) {
-		out["vrm_version"] = "1.0";
-		out["vrm_ext"] = exts["VRMC_vrm"];
-		if (exts.has("VRMC_springBone")) {
-			out["spring_bone_ext"] = exts["VRMC_springBone"];
+	return parse_vrm_json(parsed);
+}
+
+Quaternion HybridVRMImporter::evaluate_node_constraint(const Dictionary &p_constraint, const Transform3D &p_source_xf, const Transform3D &p_target_xf) {
+	String type = String(p_constraint.get("type", "rotation")).to_lower();
+	Dictionary spec = p_constraint.get("spec", Dictionary());
+	float weight = CLAMP(float(spec.get("weight", 1.0f)), 0.0f, 1.0f);
+	Quaternion base_q = p_target_xf.basis.get_rotation_quaternion();
+	Quaternion src_q = p_source_xf.basis.get_rotation_quaternion();
+
+	if (type == "aim") {
+		Vector3 dir = p_source_xf.origin - p_target_xf.origin;
+		if (dir.length_squared() < real_t(1e-6)) {
+			return base_q;
 		}
-	} else if (exts.has("VRM")) {
-		out["vrm_version"] = "0.x";
-		out["vrm_ext"] = exts["VRM"];
+		dir.normalize();
+		Vector3 aim_axis = Vector3(0, 0, 1);
+		String axis_str = String(spec.get("aimAxis", "PositiveZ"));
+		if (axis_str == "NegativeZ") {
+			aim_axis = Vector3(0, 0, -1);
+		} else if (axis_str == "PositiveY") {
+			aim_axis = Vector3(0, 1, 0);
+		} else if (axis_str == "PositiveX") {
+			aim_axis = Vector3(1, 0, 0);
+		}
+		Quaternion aim_q(aim_axis, dir);
+		return base_q.slerp(aim_q, real_t(weight)).normalized();
 	}
-	out["nodes"] = gltf.get("nodes", Array());
-	out["materials"] = gltf.get("materials", Array());
-	out["ok"] = true;
-	return out;
+	if (type == "roll") {
+		Vector3 euler = src_q.get_euler();
+		String axis_str = String(spec.get("rollAxis", "Z"));
+		Vector3 masked;
+		if (axis_str == "X") {
+			masked.x = euler.x;
+		} else if (axis_str == "Y") {
+			masked.y = euler.y;
+		} else {
+			masked.z = euler.z;
+		}
+		Quaternion roll_q = Quaternion::from_euler(masked);
+		return base_q.slerp(roll_q, real_t(weight)).normalized();
+	}
+	// Default: "rotation" constraint.
+	return base_q.slerp(src_q, real_t(weight)).normalized();
 }
 
 Dictionary HybridVRMImporter::apply_vrm_pipeline(Node *p_character_root, const Dictionary &p_vrm_metadata) {
@@ -209,9 +331,17 @@ Dictionary HybridVRMImporter::apply_vrm_pipeline(Node *p_character_root, const D
 
 	p_character_root->set_meta(SNAME("vrm_version"), p_vrm_metadata.get("vrm_version", "1.0"));
 	p_character_root->set_meta(SNAME("vrm_blendshapes"), blendshape_map);
+	p_character_root->set_meta(SNAME("vrm_spring_colliders"), p_vrm_metadata.get("spring_colliders", Array()));
+	p_character_root->set_meta(SNAME("vrm_node_constraints"), p_vrm_metadata.get("node_constraints", Array()));
+	p_character_root->set_meta(SNAME("vrm_first_person"), p_vrm_metadata.get("first_person_annotations", Array()));
+	p_character_root->set_meta(SNAME("vrm1_expressions"), p_vrm_metadata.get("vrm1_expressions", Dictionary()));
 
 	report["materials_converted"] = converted;
 	report["spring_chains_created"] = chains_created;
+	report["spring_colliders_parsed"] = Array(p_vrm_metadata.get("spring_colliders", Array())).size();
+	report["node_constraints_parsed"] = Array(p_vrm_metadata.get("node_constraints", Array())).size();
+	report["first_person_annotations"] = Array(p_vrm_metadata.get("first_person_annotations", Array())).size();
+	report["vrm1_expressions_count"] = Dictionary(p_vrm_metadata.get("vrm1_expressions", Dictionary())).size();
 	report["blendshapes_mapped"] = blendshape_map.size();
 	report["blendshapes"] = blendshape_map;
 	return report;
@@ -244,8 +374,10 @@ Node *HybridVRMImporter::import_vrm_scene(const String &p_vrm_path) {
 }
 
 void HybridVRMImporter::_bind_methods() {
+	ClassDB::bind_static_method("HybridVRMImporter", D_METHOD("parse_vrm_json", "gltf_json"), &HybridVRMImporter::parse_vrm_json);
 	ClassDB::bind_static_method("HybridVRMImporter", D_METHOD("parse_vrm_metadata", "vrm_path"), &HybridVRMImporter::parse_vrm_metadata);
 	ClassDB::bind_static_method("HybridVRMImporter", D_METHOD("apply_vrm_pipeline", "character_root", "vrm_metadata"), &HybridVRMImporter::apply_vrm_pipeline);
+	ClassDB::bind_static_method("HybridVRMImporter", D_METHOD("evaluate_node_constraint", "constraint", "source_xf", "target_xf"), &HybridVRMImporter::evaluate_node_constraint);
 	ClassDB::bind_static_method("HybridVRMImporter", D_METHOD("import_vrm_scene", "vrm_path"), &HybridVRMImporter::import_vrm_scene);
 }
 

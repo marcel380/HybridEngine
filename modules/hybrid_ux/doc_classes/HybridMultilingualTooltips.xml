@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridMultilingualTooltips" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Built-in ES/EN/FR practical property tooltips with estimated Low/Medium/High performance impact tags.
+	</brief_description>
+	<description>
+		[HybridMultilingualTooltips] provides clear, plain-language descriptions and GPU/CPU impact labels in Spanish, English, and French for key properties across [code]Hybrid*[/code] nodes.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="get_documented_keys" qualifiers="static">
+			<return type="PackedStringArray" />
+			<description>
+				Returns all [code]Class.property[/code] keys documented in the tooltip database.
+			</description>
+		</method>
+		<method name="get_tooltip" qualifiers="static">
+			<return type="Dictionary" />
+			<param index="0" name="class_name" type="String" />
+			<param index="1" name="property_name" type="String" />
+			<param index="2" name="lang" type="String" default="&quot;es&quot;" />
+			<description>
+				Returns [code]description[/code], [code]cost_level[/code], [code]cost_label[/code], and [code]formatted[/code] tooltip text in [param lang] ([code]es[/code], [code]en[/code], or [code]fr[/code]).
+			</description>
+		</method>
+	</methods>
+</class>

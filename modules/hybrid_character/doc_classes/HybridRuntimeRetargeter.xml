@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridRuntimeRetargeter" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Live runtime pose retargeter between humanoid Skeleton3D rigs of different proportions.
+	</brief_description>
+	<description>
+		[HybridRuntimeRetargeter] calibrates leg height and shoulder width ratios between source and target [Skeleton3D] rigs and transfers delta bone rotations and scaled root motion in real time without duplicating animation clips.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="calibrate_proportions">
+			<return type="Dictionary" />
+			<param index="0" name="source" type="Skeleton3D" default="null" />
+			<param index="1" name="target" type="Skeleton3D" default="null" />
+			<description>
+				Matches humanoid bones between [param source] and [param target] and calculates leg and shoulder proportion ratios.
+			</description>
+		</method>
+		<method name="get_leg_height_ratio" qualifiers="const">
+			<return type="float" />
+			<description>
+				Returns the calibrated target-to-source hips height ratio.
+			</description>
+		</method>
+		<method name="get_mapped_bone_count" qualifiers="const">
+			<return type="int" />
+			<description>
+				Returns the number of matched bones between source and target skeletons.
+			</description>
+		</method>
+		<method name="get_shoulder_width_ratio" qualifiers="const">
+			<return type="float" />
+			<description>
+				Returns the calibrated target-to-source shoulder width ratio.
+			</description>
+		</method>
+		<method name="retarget_pose_now">
+			<return type="int" />
+			<param index="0" name="source" type="Skeleton3D" default="null" />
+			<param index="1" name="target" type="Skeleton3D" default="null" />
+			<description>
+				Transfers the current pose from [param source] to [param target] immediately and returns the number of bones updated.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="enabled" type="bool" setter="set_enabled" getter="is_enabled" default="true">
+			Enables per-frame live retargeting.
+		</member>
+		<member name="source_skeleton_path" type="NodePath" setter="set_source_skeleton_path" getter="get_source_skeleton_path" default="NodePath(&quot;&quot;)">
+			Path to the source [Skeleton3D].
+		</member>
+		<member name="target_skeleton_path" type="NodePath" setter="set_target_skeleton_path" getter="get_target_skeleton_path" default="NodePath(&quot;&quot;)">
+			Path to the target [Skeleton3D].
+		</member>
+	</members>
+</class>

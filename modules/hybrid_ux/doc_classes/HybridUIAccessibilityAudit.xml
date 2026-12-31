@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridUIAccessibilityAudit" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Fast UI accessibility auditor detecting low WCAG 2.1 contrast, small fonts (&lt; 14 px), and missing focus navigation.
+	</brief_description>
+	<description>
+		[HybridUIAccessibilityAudit] inspects live [Control] trees or saved [code].tscn[/code] UI scenes to flag text failing WCAG AA 4.5:1 contrast, font sizes below 14 px, and interactive controls unreachable by keyboard or gamepad focus.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="audit_ui_scene" qualifiers="static">
+			<return type="Dictionary" />
+			<param index="0" name="tscn_path" type="String" />
+			<param index="1" name="default_bg" type="Color" default="Color(0.12, 0.12, 0.14, 1)" />
+			<description>
+				Loads [param tscn_path], audits all UI controls inside it, and returns an accessibility report.
+			</description>
+		</method>
+		<method name="audit_ui_tree" qualifiers="static">
+			<return type="Dictionary" />
+			<param index="0" name="root" type="Node" />
+			<param index="1" name="default_bg" type="Color" default="Color(0.12, 0.12, 0.14, 1)" />
+			<description>
+				Audits all [Control] nodes under [param root] for WCAG contrast, minimum font size, and focus navigation.
+			</description>
+		</method>
+		<method name="compute_wcag_contrast" qualifiers="static">
+			<return type="float" />
+			<param index="0" name="fg" type="Color" />
+			<param index="1" name="bg" type="Color" />
+			<description>
+				Computes the exact WCAG 2.1 luminance contrast ratio between foreground [param fg] and background [param bg].
+			</description>
+		</method>
+	</methods>
+</class>

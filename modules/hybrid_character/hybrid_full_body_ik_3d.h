@@ -60,8 +60,23 @@ private:
 	float last_left_foot_y = 0.0f;
 	float last_right_foot_y = 0.0f;
 
+	// T042: Anatomical joint limits (hinge & twist) + spine/pelvis slope compensation.
+	bool anatomical_limits_enabled = true;
+	float knee_min_bend_deg = 2.0f;
+	float knee_max_bend_deg = 145.0f;
+	float elbow_min_bend_deg = 4.0f;
+	float elbow_max_bend_deg = 148.0f;
+	float shoulder_max_swing_deg = 115.0f;
+	float spine_slope_compensation = 0.35f;
+	String spine_bone = "Spine";
+	float last_left_knee_deg = 0.0f;
+	float last_right_knee_deg = 0.0f;
+	float last_left_elbow_deg = 0.0f;
+	float last_right_elbow_deg = 0.0f;
+	float last_spine_pitch_deg = 0.0f;
+
 	Skeleton3D *_resolve_skeleton() const;
-	bool _solve_two_bone_ik(Skeleton3D *p_skel, int p_root, int p_mid, int p_end, const Vector3 &p_target_world, const Vector3 &p_pole_hint_local);
+	bool _solve_two_bone_ik(Skeleton3D *p_skel, int p_root, int p_mid, int p_end, const Vector3 &p_target_world, const Vector3 &p_pole_hint_local, float p_min_bend_deg = 2.0f, float p_max_bend_deg = 145.0f, float *r_solved_bend_deg = nullptr);
 	bool _raycast_foot(const Vector3 &p_foot_world, Vector3 &r_hit_pos, Vector3 &r_hit_normal) const;
 
 protected:
@@ -89,6 +104,18 @@ public:
 	float get_pelvis_offset() const { return current_pelvis_offset; }
 	Vector2 get_last_look_angles_deg() const { return Vector2(last_look_yaw_deg, last_look_pitch_deg); }
 	Vector2 get_last_foot_heights() const { return Vector2(last_left_foot_y, last_right_foot_y); }
+
+	// T042: Anatomical limits API.
+	void set_anatomical_limits_enabled(bool p_en) { anatomical_limits_enabled = p_en; }
+	bool is_anatomical_limits_enabled() const { return anatomical_limits_enabled; }
+	void set_knee_limits_deg(float p_min_deg, float p_max_deg);
+	void set_elbow_limits_deg(float p_min_deg, float p_max_deg);
+	void set_spine_slope_compensation(float p_weight) { spine_slope_compensation = CLAMP(p_weight, 0.0f, 1.0f); }
+	float get_spine_slope_compensation() const { return spine_slope_compensation; }
+	float clamp_joint_angle_deg(const String &p_joint_type, float p_angle_deg) const;
+	Vector2 get_last_knee_angles_deg() const { return Vector2(last_left_knee_deg, last_right_knee_deg); }
+	Vector2 get_last_elbow_angles_deg() const { return Vector2(last_left_elbow_deg, last_right_elbow_deg); }
+	float get_last_spine_pitch_deg() const { return last_spine_pitch_deg; }
 
 	void solve_ik(float p_delta);
 

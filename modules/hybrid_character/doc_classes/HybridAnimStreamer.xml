@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridAnimStreamer" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		On-demand animation clip streamer keeping locomotion resident while LRU-streaming heavy cinematic or ability clips.
+	</brief_description>
+	<description>
+		[HybridAnimStreamer] keeps core locomotion clips pinned in RAM and loads or evicts heavy cinematic and combat ability clips on demand within [member max_streamed_clips].
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="get_stats" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				Returns counts of registered, resident, and currently loaded streamed clips.
+			</description>
+		</method>
+		<method name="is_clip_loaded" qualifiers="const">
+			<return type="bool" />
+			<param index="0" name="name" type="StringName" />
+			<description>
+				Returns [code]true[/code] if clip [param name] is currently resident in memory.
+			</description>
+		</method>
+		<method name="register_resident_clip">
+			<return type="void" />
+			<param index="0" name="name" type="StringName" />
+			<param index="1" name="animation" type="Animation" />
+			<description>
+				Pins a core locomotion clip so it is never evicted by LRU streaming.
+			</description>
+		</method>
+		<method name="register_streamed_clip">
+			<return type="void" />
+			<param index="0" name="name" type="StringName" />
+			<param index="1" name="resource_path" type="String" />
+			<param index="2" name="fallback_anim" type="Animation" default="null" />
+			<param index="3" name="priority" type="int" default="0" />
+			<description>
+				Registers a heavy animation clip loaded on demand from [param resource_path].
+			</description>
+		</method>
+		<method name="release_clip">
+			<return type="void" />
+			<param index="0" name="name" type="StringName" />
+			<description>
+				Releases a non-resident streamed clip immediately.
+			</description>
+		</method>
+		<method name="request_clip">
+			<return type="Animation" />
+			<param index="0" name="name" type="StringName" />
+			<description>
+				Returns clip [param name], loading it on demand if necessary and evicting the least-recently-used streamed clip when over budget.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="max_streamed_clips" type="int" setter="set_max_streamed_clips" getter="get_max_streamed_clips" default="8">
+			Maximum number of non-resident streamed clips kept loaded simultaneously.
+		</member>
+	</members>
+</class>

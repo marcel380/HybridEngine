@@ -11,6 +11,7 @@
 #include "hybrid_devex_tools.h"
 #include "hybrid_learning_tools.h"
 #include "hybrid_level_tools.h"
+#include "hybrid_onboarding_tools.h"
 #include "hybrid_playtest_tools.h"
 #include "hybrid_project_tools.h"
 #include "hybrid_stability_bench.h"
@@ -267,6 +268,11 @@ void initialize_hybrid_ux_module(ModuleInitializationLevel p_level) {
 		GDREGISTER_CLASS(HybridCookbookRecipes);
 		GDREGISTER_CLASS(HybridGPUBudgetGuide);
 		GDREGISTER_CLASS(HybridShaderCookbook);
+		GDREGISTER_CLASS(HybridSandboxLauncher);
+		GDREGISTER_CLASS(HybridMultilingualTooltips);
+		GDREGISTER_CLASS(HybridGameWikiExporter);
+		GDREGISTER_CLASS(HybridUIAccessibilityAudit);
+		GDREGISTER_CLASS(HybridGuidedTour);
 #ifndef _3D_DISABLED
 		GDREGISTER_CLASS(HybridScatterTool);
 		GDREGISTER_CLASS(HybridFreeCam);

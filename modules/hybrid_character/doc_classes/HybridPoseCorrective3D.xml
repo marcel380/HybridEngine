@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridPoseCorrective3D" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Pose-driven corrective blendshape evaluator preventing shoulder, hip, and knee mesh collapse.
+	</brief_description>
+	<description>
+		[HybridPoseCorrective3D] measures live joint angles on a [Skeleton3D] relative to rest pose and smoothly drives corrective blendshapes on a target [MeshInstance3D].
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="add_corrective_rule">
+			<return type="void" />
+			<param index="0" name="bone_name" type="String" />
+			<param index="1" name="blendshape" type="StringName" />
+			<param index="2" name="axis" type="Vector3" default="Vector3(1, 0, 0)" />
+			<param index="3" name="min_deg" type="float" default="25.0" />
+			<param index="4" name="max_deg" type="float" default="120.0" />
+			<param index="5" name="max_weight" type="float" default="1.0" />
+			<description>
+				Adds a rule mapping [param bone_name] bend angle between [param min_deg] and [param max_deg] to [param blendshape].
+			</description>
+		</method>
+		<method name="clear_rules">
+			<return type="void" />
+			<description>
+				Clears all corrective blendshape rules.
+			</description>
+		</method>
+		<method name="evaluate_correctives">
+			<return type="Dictionary" />
+			<param index="0" name="skeleton" type="Skeleton3D" default="null" />
+			<param index="1" name="mesh" type="MeshInstance3D" default="null" />
+			<description>
+				Evaluates all rules, writes blendshape weights onto [param mesh], and returns a dictionary of computed weights.
+			</description>
+		</method>
+		<method name="get_rule_count" qualifiers="const">
+			<return type="int" />
+			<description>
+				Returns the number of registered corrective rules.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="enabled" type="bool" setter="set_enabled" getter="is_enabled" default="true">
+			Enables per-frame corrective blendshape evaluation.
+		</member>
+		<member name="skeleton_path" type="NodePath" setter="set_skeleton_path" getter="get_skeleton_path" default="NodePath(&quot;&quot;)">
+			Path to the source [Skeleton3D].
+		</member>
+		<member name="target_mesh_path" type="NodePath" setter="set_target_mesh_path" getter="get_target_mesh_path" default="NodePath(&quot;&quot;)">
+			Path to the [MeshInstance3D] receiving blendshape weights.
+		</member>
+	</members>
+</class>
