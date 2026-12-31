@@ -22,6 +22,10 @@ def get_doc_classes():
         "HybridInputManager",
         "HybridLocalization",
         "HybridCoopSession",
+        "HybridLootTable",
+        "HybridShopInventory",
+        "HybridEnemyWizard",
+        "HybridLiveGameInspector",
     ]
 
 

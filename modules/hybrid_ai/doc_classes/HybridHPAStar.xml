@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridHPAStar" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Hierarchical Pathfinding A* (HPA*) for sub-millisecond multi-kilometer world routing.
+	</brief_description>
+	<description>
+		Builds a macro region and border-portal graph over large open worlds to compute multi-kilometer routes between settlements in fractions of a millisecond.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

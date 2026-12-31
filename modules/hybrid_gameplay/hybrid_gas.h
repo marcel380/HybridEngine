@@ -51,6 +51,9 @@ public:
 	int get_modifier_count() const { return int(modifiers.size()); }
 	void step_modifiers(float p_delta);
 
+	void set_serialized_attributes(const Dictionary &p_data);
+	Dictionary get_serialized_attributes() const;
+
 	HybridAttributeSet() = default;
 };
 

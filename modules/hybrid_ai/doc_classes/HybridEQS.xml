@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridEQS" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Native C++ Environment Query System (EQS) for tactical spatial scoring.
+	</brief_description>
+	<description>
+		Generates candidate spatial points (ring, grid, cover) and scores them using weighted evaluators for optimal distance, line-of-sight, cover occlusion behind obstacles, and height advantage.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

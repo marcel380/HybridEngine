@@ -11,6 +11,7 @@
 #include "hybrid_ai_sense_3d.h"
 #include "hybrid_behavior_tree.h"
 #include "hybrid_crowd_manager.h"
+#include "hybrid_living_world_ai.h"
 #include "hybrid_squad_director.h"
 
 #include "core/object/callable_mp.h"
@@ -141,11 +142,19 @@ void initialize_hybrid_ai_module(ModuleInitializationLevel p_level) {
 		GDREGISTER_CLASS(HybridSquadDirector);
 		GDREGISTER_CLASS(HybridUtilityAI);
 		GDREGISTER_CLASS(HybridAIDebugger);
+		GDREGISTER_CLASS(HybridGOAPPlanner);
+		GDREGISTER_CLASS(HybridFactionBlackboard);
+		GDREGISTER_CLASS(HybridAIReplayTimeline);
 #ifndef _3D_DISABLED
 		GDREGISTER_CLASS(HybridAISense3D);
 		GDREGISTER_CLASS(HybridCrowdManager);
 		GDREGISTER_CLASS(HybridNPCSchedule);
 		GDREGISTER_CLASS(HybridNavLink3D);
+		GDREGISTER_CLASS(HybridNavTileCache3D);
+		GDREGISTER_CLASS(HybridOffscreenNPCSim);
+		GDREGISTER_CLASS(HybridEQS);
+		GDREGISTER_CLASS(HybridSmartObject3D);
+		GDREGISTER_CLASS(HybridHPAStar);
 #endif
 	}
 #ifdef TOOLS_ENABLED

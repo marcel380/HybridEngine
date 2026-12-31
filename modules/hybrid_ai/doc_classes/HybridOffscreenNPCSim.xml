@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridOffscreenNPCSim" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Lightweight offscreen simulation for 500+ living-world NPCs with radius-based materialization.
+	</brief_description>
+	<description>
+		Simulates hundreds of town and region inhabitants as compact data records driven by daily schedules and rain shelter rules, emitting materialization and dematerialization events as the player moves.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

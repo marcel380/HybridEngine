@@ -41,6 +41,37 @@ void HybridDialogueGraph::add_choice(const StringName &p_node_id, const String &
 	nodes[p_node_id].choices.push_back(ch);
 }
 
+PackedStringArray HybridDialogueGraph::get_node_ids() const {
+	PackedStringArray out;
+	for (const KeyValue<StringName, DialogueNodeDef> &kv : nodes) {
+		out.push_back(String(kv.key));
+	}
+	return out;
+}
+
+Dictionary HybridDialogueGraph::get_dialogue_node_info(const StringName &p_id) const {
+	Dictionary d;
+	const DialogueNodeDef *nd = nodes.getptr(p_id);
+	if (!nd) {
+		return d;
+	}
+	d["id"] = nd->id;
+	d["speaker"] = nd->speaker;
+	d["text"] = nd->text;
+	d["expression"] = nd->expression;
+	d["next_node_id"] = nd->next_node_id;
+	d["event_name"] = nd->event_name;
+	Array ch;
+	for (uint32_t i = 0; i < nd->choices.size(); i++) {
+		Dictionary c;
+		c["text"] = nd->choices[i].text;
+		c["target_node_id"] = nd->choices[i].target_node_id;
+		ch.push_back(c);
+	}
+	d["choices"] = ch;
+	return d;
+}
+
 void HybridDialogueGraph::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("clear"), &HybridDialogueGraph::clear);
 	ClassDB::bind_method(D_METHOD("add_dialogue_node", "id", "speaker", "text", "expression", "next_id", "event_name"), &HybridDialogueGraph::add_dialogue_node, DEFVAL(StringName()), DEFVAL(StringName()), DEFVAL(StringName()));
@@ -48,6 +79,8 @@ void HybridDialogueGraph::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_start_node_id", "id"), &HybridDialogueGraph::set_start_node_id);
 	ClassDB::bind_method(D_METHOD("get_start_node_id"), &HybridDialogueGraph::get_start_node_id);
 	ClassDB::bind_method(D_METHOD("has_node", "id"), &HybridDialogueGraph::has_node);
+	ClassDB::bind_method(D_METHOD("get_node_ids"), &HybridDialogueGraph::get_node_ids);
+	ClassDB::bind_method(D_METHOD("get_dialogue_node_info", "id"), &HybridDialogueGraph::get_dialogue_node_info);
 	ClassDB::bind_method(D_METHOD("get_node_count"), &HybridDialogueGraph::get_node_count);
 }
 

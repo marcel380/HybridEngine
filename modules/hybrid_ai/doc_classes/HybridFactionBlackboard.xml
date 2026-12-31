@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridFactionBlackboard" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Shared faction memory propagating threat alerts, last-seen coordinates, and reputation.
+	</brief_description>
+	<description>
+		Allows faction members within a configurable communication radius to share threat sightings and query collective faction reputation toward targets.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

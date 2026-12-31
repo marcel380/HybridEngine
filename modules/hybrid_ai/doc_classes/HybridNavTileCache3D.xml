@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridNavTileCache3D" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Dynamic tile-based NavMesh obstacle cache with asynchronous WorkerThreadPool tile rebuilds.
+	</brief_description>
+	<description>
+		Tracks dynamic obstacles and fractured destructibles per navigation tile and rebuilds only affected tiles off-thread without stalling the main loop.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

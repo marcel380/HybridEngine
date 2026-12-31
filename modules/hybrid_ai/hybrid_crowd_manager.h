@@ -9,8 +9,10 @@
 
 #ifndef _3D_DISABLED
 
+#include "core/object/worker_thread_pool.h"
 #include "core/templates/hash_map.h"
 #include "core/templates/local_vector.h"
+#include "core/templates/vector.h"
 #include "core/variant/dictionary.h"
 #include "scene/3d/node_3d.h"
 
@@ -35,6 +37,36 @@ private:
 	float time_horizon = 1.6f;
 	float neighbor_dist = 4.5f;
 
+	// T056: Spatial hash grid + multithreaded WorkerThreadPool RVO2/ORCA acceleration.
+	bool multithreaded = true;
+	double last_step_ms = 0.0;
+
+	struct SpatialGrid {
+		static constexpr int TABLE_SIZE = 4096; // Power of two for fast bitmasking.
+		float inv_cell = 0.25f;
+		int head[TABLE_SIZE];
+		Vector<int> next_idx;
+		static inline int hash_cell(int p_cx, int p_cz) {
+			uint32_t h = uint32_t(p_cx) * 73856093u ^ uint32_t(p_cz) * 19349663u;
+			return int(h & (TABLE_SIZE - 1));
+		}
+		void build(const LocalVector<CrowdAgent> &p_agents, float p_cell_size);
+	};
+
+	struct ParallelAvoidCtx {
+		const LocalVector<CrowdAgent> *agents = nullptr;
+		const SpatialGrid *grid = nullptr;
+		Vector<Vector3> *out_velocities = nullptr;
+		float dt = 0.016f;
+		float time_horizon = 1.6f;
+		float neighbor_dist = 4.5f;
+	};
+
+	SpatialGrid spatial_grid;
+	Vector<Vector3> scratch_velocities;
+
+	static void _avoidance_task(void *p_userdata, uint32_t p_agent_idx);
+
 protected:
 	void _notification(int p_what);
 	static void _bind_methods();
@@ -47,6 +79,12 @@ public:
 	Vector3 get_agent_velocity(int p_agent_id) const;
 	int get_agent_count() const { return int(agents.size()); }
 	void clear_agents();
+
+	void set_multithreaded(bool p_mt) { multithreaded = p_mt; }
+	bool is_multithreaded() const { return multithreaded; }
+	double get_last_step_ms() const { return last_step_ms; }
+	bool has_finite_state() const;
+	Dictionary get_stats() const;
 
 	void step_crowd(float p_delta);
 	int get_overlap_count() const;

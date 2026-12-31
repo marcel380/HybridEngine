@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridLiveGameInspector" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Live playtest game state inspector and editor for inventory, quests, attributes, time, and weather.
+	</brief_description>
+	<description>
+		Scans an active scene tree for Hybrid RPG and environment nodes and exposes safe live mutation helpers for playtesting without restarting the game.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

@@ -123,6 +123,33 @@ void HybridAttributeSet::_notification(int p_what) {
 	}
 }
 
+void HybridAttributeSet::set_serialized_attributes(const Dictionary &p_data) {
+	attributes.clear();
+	Array ks = p_data.keys();
+	for (int i = 0; i < ks.size(); i++) {
+		StringName k = StringName(String(ks[i]));
+		Variant v = p_data[ks[i]];
+		if (v.get_type() == Variant::DICTIONARY) {
+			Dictionary ad = v;
+			define_attribute(k, float(ad.get("base", 0.0f)), float(ad.get("min", 0.0f)), float(ad.get("max", 100000.0f)));
+		} else {
+			define_attribute(k, float(v));
+		}
+	}
+}
+
+Dictionary HybridAttributeSet::get_serialized_attributes() const {
+	Dictionary out;
+	for (const KeyValue<StringName, AttrDef> &kv : attributes) {
+		Dictionary ad;
+		ad["base"] = kv.value.base_value;
+		ad["min"] = kv.value.min_value;
+		ad["max"] = kv.value.max_value;
+		out[kv.key] = ad;
+	}
+	return out;
+}
+
 void HybridAttributeSet::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("define_attribute", "name", "base_value", "min_val", "max_val"), &HybridAttributeSet::define_attribute, DEFVAL(0.0f), DEFVAL(100000.0f));
 	ClassDB::bind_method(D_METHOD("set_base_value", "name", "value"), &HybridAttributeSet::set_base_value);
@@ -133,6 +160,9 @@ void HybridAttributeSet::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("remove_modifier", "mod_id"), &HybridAttributeSet::remove_modifier);
 	ClassDB::bind_method(D_METHOD("get_modifier_count"), &HybridAttributeSet::get_modifier_count);
 	ClassDB::bind_method(D_METHOD("step_modifiers", "delta"), &HybridAttributeSet::step_modifiers);
+	ClassDB::bind_method(D_METHOD("set_serialized_attributes", "data"), &HybridAttributeSet::set_serialized_attributes);
+	ClassDB::bind_method(D_METHOD("get_serialized_attributes"), &HybridAttributeSet::get_serialized_attributes);
+	ADD_PROPERTY(PropertyInfo(Variant::DICTIONARY, "serialized_attributes"), "set_serialized_attributes", "get_serialized_attributes");
 
 	ADD_SIGNAL(MethodInfo("attribute_changed", PropertyInfo(Variant::STRING_NAME, "attribute"), PropertyInfo(Variant::FLOAT, "old_value"), PropertyInfo(Variant::FLOAT, "new_value")));
 }

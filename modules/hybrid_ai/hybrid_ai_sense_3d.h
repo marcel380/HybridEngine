@@ -9,7 +9,9 @@
 
 #ifndef _3D_DISABLED
 
+#include "core/templates/vector.h"
 #include "core/variant/binder_common.h"
+#include "core/variant/dictionary.h"
 #include "scene/3d/node_3d.h"
 
 // #50: Vision cone with real physics raycast occlusion, auditory radius, suspicion 0..1 & memory.
@@ -37,6 +39,18 @@ private:
 	Vector3 last_known_position;
 	bool has_last_known = false;
 	bool target_currently_visible = false;
+
+	// T059: Light/Fog/Rain environmental modulation & temporary footprint/scent track memory.
+	float ambient_light_factor = 1.0f;
+	float fog_factor = 0.0f;
+	float rain_noise_factor = 0.0f;
+	struct TrackPoint {
+		Vector3 pos;
+		StringName tag;
+		float age = 0.0f;
+		float lifetime = 20.0f;
+	};
+	Vector<TrackPoint> tracks;
 
 	void _update_alert_state();
 
@@ -67,6 +81,15 @@ public:
 	bool has_memory() const { return has_last_known; }
 	bool is_target_visible() const { return target_currently_visible; }
 	void reset_memory();
+
+	// T059: Environmental sensors (light/fog/rain) & track following.
+	void set_environment_modifiers(float p_ambient_light_01, float p_fog_01, float p_rain_01);
+	void sync_weather_environment(Node *p_sky_weather);
+	float get_effective_view_distance() const;
+	float get_effective_hearing_radius() const;
+	void record_track_point(const Vector3 &p_world_pos, const StringName &p_tag = SNAME("Footprint"), float p_lifetime_sec = 20.0f);
+	void step_tracks(float p_delta);
+	Dictionary find_freshest_track(float p_search_radius = 12.0f) const;
 
 	HybridAISense3D() = default;
 };

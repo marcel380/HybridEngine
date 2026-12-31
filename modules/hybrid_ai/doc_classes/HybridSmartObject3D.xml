@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridSmartObject3D" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Interactive world object exposing atomic mutex-protected activity slots for NPCs.
+	</brief_description>
+	<description>
+		Represents benches, tables, campfires, shops, or guard posts whose slots can be reserved atomically via try_reserve() and released via release(), preventing concurrent NPC overlap.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

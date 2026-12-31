@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridEnemyWizard" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		One-click wizard that generates ready-to-use 3D enemy PackedScene (.tscn) prefabs.
+	</brief_description>
+	<description>
+		Builds a complete CharacterBody3D enemy hierarchy with mesh, collision, HybridHurtbox3D, HybridAISense3D, HybridBehaviorTree, HybridAttributeSet, and attached HybridLootTable metadata.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

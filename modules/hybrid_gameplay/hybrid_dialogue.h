@@ -52,6 +52,8 @@ public:
 	StringName get_start_node_id() const { return start_node_id; }
 	bool has_node(const StringName &p_id) const { return nodes.has(p_id); }
 	const DialogueNodeDef *get_node_ptr(const StringName &p_id) const { return nodes.has(p_id) ? &nodes[p_id] : nullptr; }
+	PackedStringArray get_node_ids() const;
+	Dictionary get_dialogue_node_info(const StringName &p_id) const;
 	int get_node_count() const { return nodes.size(); }
 
 	HybridDialogueGraph() = default;

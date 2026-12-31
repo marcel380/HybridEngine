@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridGOAPPlanner" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		A* Goal-Oriented Action Planner (GOAP) for emergent tactical AI plans.
+	</brief_description>
+	<description>
+		Finds minimum-cost multi-step action sequences satisfying target world-state predicates from preconditions and effects, and optionally writes the plan to a HybridBehaviorTree blackboard.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

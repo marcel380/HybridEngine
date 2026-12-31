@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridAIReplayTimeline" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Circular decision timeline recording BT, Utility, GOAP, and EQS choices for live debugging.
+	</brief_description>
+	<description>
+		Stores a fixed-capacity ring buffer of per-tick AI decisions with scores and metadata, filterable by agent and exportable to JSON.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

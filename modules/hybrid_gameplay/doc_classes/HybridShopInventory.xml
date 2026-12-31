@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="HybridShopInventory" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Merchant shop catalog, daily stock manager, and crafting bench integrated with HybridDataTable and HybridInventory.
+	</brief_description>
+	<description>
+		Imports item pricing and daily stock from HybridDataTable, executes buy and sell transactions against HybridInventory, and crafts items from registered recipes with optional gold fees.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

@@ -17,6 +17,14 @@ def get_doc_classes():
         "HybridNavLink3D",
         "HybridUtilityAI",
         "HybridAIDebugger",
+        "HybridNavTileCache3D",
+        "HybridOffscreenNPCSim",
+        "HybridEQS",
+        "HybridSmartObject3D",
+        "HybridHPAStar",
+        "HybridGOAPPlanner",
+        "HybridFactionBlackboard",
+        "HybridAIReplayTimeline",
     ]
 
 
